@@ -250,6 +250,7 @@
         <label>Descripción</label>
         <input type="text" id="mov-desc" placeholder="Ej. Despensa, sueldo quincena...">
         <button class="primary" id="btn-add-mov">Guardar movimiento</button>
+        <button class="ghost" id="btn-cancel-edit" style="margin-top:8px;display:none;">Cancelar edición</button>
       </div>
 
       <div class="card">
@@ -263,8 +264,10 @@
       </div>
 
       <div class="card">
-        <h2>Hoy</h2>
-        <div id="hoy-lista"><p class="empty">Sin movimientos registrados hoy.</p></div>
+        <h2>Movimientos por día</h2>
+        <label style="margin-top:0;">Ver movimientos de</label>
+        <input type="date" id="ver-fecha">
+        <div id="hoy-lista" style="margin-top:12px;"><p class="empty">Sin movimientos registrados.</p></div>
       </div>
     </section>
 
@@ -612,10 +615,27 @@ async function deleteMovimiento(id){
       logEvent('Movimiento eliminado en Firestore.', 'ok');
     }catch(e){
       logEvent('ERROR al eliminar movimiento: ' + e.message, 'error');
+      alert('No se pudo eliminar el movimiento: ' + e.message);
     }
   } else {
     movimientos = movimientos.filter(x=>x.id!==id);
     saveLocalMov();
+    renderAll();
+  }
+}
+
+async function updateMovimiento(id, datos){
+  if(mode === 'firebase'){
+    try{
+      await db.collection('movimientos').doc(id).update(datos);
+      logEvent('Movimiento actualizado: ' + datos.descripcion, 'ok');
+    }catch(e){
+      logEvent('ERROR al actualizar movimiento: ' + e.message, 'error');
+      alert('No se pudo actualizar el movimiento: ' + e.message);
+    }
+  } else {
+    const idx = movimientos.findIndex(x=>x.id===id);
+    if(idx !== -1){ movimientos[idx] = { ...movimientos[idx], ...datos }; saveLocalMov(); }
     renderAll();
   }
 }
@@ -718,6 +738,9 @@ document.querySelectorAll('.tipo-btn').forEach(btn=>{
 });
 
 document.getElementById('mov-fecha').value = todayISO();
+document.getElementById('ver-fecha').value = todayISO();
+
+let editandoId = null;
 
 document.getElementById('btn-add-mov').addEventListener('click', async ()=>{
   const monto = parseFloat(document.getElementById('mov-monto').value);
@@ -726,10 +749,50 @@ document.getElementById('btn-add-mov').addEventListener('click', async ()=>{
   const tipoCat = document.getElementById('mov-tipocat').value || 'General';
   const desc = document.getElementById('mov-desc').value.trim() || (tipoActual === 'ingreso' ? 'Ingreso' : 'Gasto');
   if(!monto || monto <= 0){ alert('Ingresa un monto válido.'); return; }
-  await addMovimiento({ tipo: tipoActual, categoria, tipoCat, monto, descripcion: desc, fecha, timestamp: Date.now() });
+  const datos = { tipo: tipoActual, categoria, tipoCat, monto, descripcion: desc, fecha };
+  if(editandoId){
+    await updateMovimiento(editandoId, datos);
+    cancelarEdicion();
+  } else {
+    await addMovimiento({ ...datos, timestamp: Date.now() });
+  }
   document.getElementById('mov-monto').value = '';
   document.getElementById('mov-desc').value = '';
+  document.getElementById('ver-fecha').value = fecha;
+  renderHoy();
 });
+
+function iniciarEdicion(m){
+  editandoId = m.id;
+  document.querySelectorAll('.tipo-btn').forEach(b=>b.classList.remove('active'));
+  document.querySelector(`.tipo-btn[data-tipo="${m.tipo}"]`).classList.add('active');
+  tipoActual = m.tipo;
+  const cat = document.getElementById('mov-categoria');
+  cat.innerHTML = tipoActual === 'ingreso'
+    ? '<option value="fijo">Fijo</option><option value="variable">Variable</option>'
+    : '<option value="fijo">Fijo</option><option value="variable">Variable</option><option value="hormiga">Gasto hormiga</option>';
+  cat.value = m.categoria;
+  document.getElementById('mov-tipocat').value = m.tipoCat || 'General';
+  document.getElementById('mov-monto').value = m.monto;
+  document.getElementById('mov-fecha').value = m.fecha;
+  document.getElementById('mov-desc').value = m.descripcion;
+  document.getElementById('btn-add-mov').textContent = 'Guardar cambios';
+  document.getElementById('btn-cancel-edit').style.display = 'block';
+  document.querySelector('#view-registro .card').scrollIntoView({behavior:'smooth'});
+}
+
+function cancelarEdicion(){
+  editandoId = null;
+  document.getElementById('btn-add-mov').textContent = 'Guardar movimiento';
+  document.getElementById('btn-cancel-edit').style.display = 'none';
+  document.getElementById('mov-monto').value = '';
+  document.getElementById('mov-desc').value = '';
+  document.getElementById('mov-fecha').value = todayISO();
+}
+
+document.getElementById('btn-cancel-edit').addEventListener('click', cancelarEdicion);
+
+document.getElementById('ver-fecha').addEventListener('change', renderHoy);
 
 document.getElementById('btn-add-tipo').addEventListener('click', async ()=>{
   const input = document.getElementById('nuevo-tipo');
@@ -766,12 +829,12 @@ function renderTiposUI(){
 
 document.getElementById('filtro-tipo').addEventListener('change', renderReporte);
 
-/* ---------- Render: hoy ---------- */
+/* ---------- Render: movimientos por día ---------- */
 function renderHoy(){
-  const hoy = todayISO();
-  const list = movimientos.filter(m=>m.fecha === hoy).sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
+  const fechaVer = document.getElementById('ver-fecha').value || todayISO();
+  const list = movimientos.filter(m=>m.fecha === fechaVer).sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
   const el = document.getElementById('hoy-lista');
-  if(list.length === 0){ el.innerHTML = '<p class="empty">Sin movimientos registrados hoy.</p>'; return; }
+  if(list.length === 0){ el.innerHTML = '<p class="empty">Sin movimientos registrados ese día.</p>'; return; }
   el.innerHTML = list.map(m=>`
     <div class="mov-item">
       <div>
@@ -780,10 +843,17 @@ function renderHoy(){
       </div>
       <div style="display:flex;align-items:center;">
         <span class="amt ${m.tipo}">${m.tipo === 'ingreso' ? '+' : '-'}${money(m.monto)}</span>
-        <span class="del" data-id="${m.id}">Borrar</span>
+        <span class="del" data-id="${m.id}" data-action="edit" style="color:var(--ink);">Editar</span>
+        <span class="del" data-id="${m.id}" data-action="del">Borrar</span>
       </div>
     </div>`).join('');
-  el.querySelectorAll('.del').forEach(d=>d.addEventListener('click', ()=>deleteMovimiento(d.dataset.id)));
+  el.querySelectorAll('[data-action="del"]').forEach(d=>d.addEventListener('click', ()=>{
+    if(confirm('¿Borrar este movimiento?')) deleteMovimiento(d.dataset.id);
+  }));
+  el.querySelectorAll('[data-action="edit"]').forEach(d=>d.addEventListener('click', ()=>{
+    const m = movimientos.find(x=>x.id === d.dataset.id);
+    if(m) iniciarEdicion(m);
+  }));
 }
 
 function escapeHtml(s){ const d=document.createElement('div'); d.textContent = s; return d.innerHTML; }
