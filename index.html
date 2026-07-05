@@ -8,6 +8,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-auth-compat.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <style>
   :root{
@@ -386,6 +387,17 @@
         <button class="primary" id="btn-fb-connect">Conectar y sincronizar</button>
         <p class="hint">Usa el mismo proyecto de Firebase de tu Trading Playbook (o crea uno nuevo) para tener tus finanzas sincronizadas entre dispositivos.</p>
       </div>
+
+      <div class="card" id="auth-card" style="display:none;">
+        <h2>Acceso</h2>
+        <p class="hint" id="auth-status">Conectado al proyecto. Ingresa el código de acceso para sincronizar.</p>
+        <div id="auth-login-fields">
+          <label>Código de acceso</label>
+          <input type="text" id="auth-pin" inputmode="numeric" placeholder="Ej. 482913" autocomplete="off">
+          <button class="primary" id="btn-auth-login">Entrar</button>
+        </div>
+        <button class="ghost" id="btn-auth-logout" style="margin-top:8px;display:none;">Cerrar sesión</button>
+      </div>
       <div class="card">
         <h2>Respaldo local</h2>
         <button class="ghost" id="btn-export">Exportar datos (JSON)</button>
@@ -432,11 +444,11 @@ function connectFirebase(cfg, silent){
   try{
     if(!firebase.apps.length){ firebase.initializeApp(cfg); } else { firebase.app(); }
     db = firebase.firestore();
-    mode = 'firebase';
     localStorage.setItem(LS_FB, JSON.stringify(cfg));
-    document.getElementById('fb-status-dot').className = 'status-dot on';
-    document.getElementById('fb-status-text').textContent = 'Conectando a Firebase...';
-    listenFirestore();
+    document.getElementById('auth-card').style.display = 'block';
+    document.getElementById('fb-status-dot').className = 'status-dot off';
+    document.getElementById('fb-status-text').textContent = 'Conectado al proyecto. Ingresa el código de acceso.';
+    firebase.auth().onAuthStateChanged(handleAuthState);
   }catch(e){
     mode = 'local';
     document.getElementById('fb-status-dot').className = 'status-dot off';
@@ -444,6 +456,42 @@ function connectFirebase(cfg, silent){
     if(!silent) alert('No se pudo conectar: ' + e.message);
   }
 }
+
+const ACCESS_EMAIL = 'acceso@misfinanzas.app'; // correo fijo interno, no es secreto: el PIN es lo que protege
+
+function handleAuthState(user){
+  if(user){
+    mode = 'firebase';
+    document.getElementById('fb-status-dot').className = 'status-dot on';
+    document.getElementById('fb-status-text').textContent = 'Conectado a Firebase — sesión activa.';
+    document.getElementById('auth-status').textContent = 'Sesión activa. Tus datos se están sincronizando.';
+    document.getElementById('auth-login-fields').style.display = 'none';
+    document.getElementById('btn-auth-logout').style.display = 'block';
+    listenFirestore();
+  } else {
+    mode = 'local';
+    if(unsubMov){ unsubMov(); unsubMov = null; }
+    if(unsubDeu){ unsubDeu(); unsubDeu = null; }
+    if(unsubTipos){ unsubTipos(); unsubTipos = null; }
+    document.getElementById('fb-status-dot').className = 'status-dot off';
+    document.getElementById('fb-status-text').textContent = 'Conectado al proyecto, pero sin acceso. Ingresa el código.';
+    document.getElementById('auth-status').textContent = 'Ingresa el código de acceso para sincronizar.';
+    document.getElementById('auth-login-fields').style.display = 'block';
+    document.getElementById('btn-auth-logout').style.display = 'none';
+  }
+}
+
+document.getElementById('btn-auth-login').addEventListener('click', ()=>{
+  const pin = document.getElementById('auth-pin').value.trim();
+  if(!pin || pin.length < 6){ alert('Ingresa el código de acceso (mínimo 6 caracteres).'); return; }
+  firebase.auth().signInWithEmailAndPassword(ACCESS_EMAIL, pin).catch(err=>{
+    alert('Código incorrecto o error de conexión: ' + err.message);
+  });
+});
+
+document.getElementById('btn-auth-logout').addEventListener('click', ()=>{
+  firebase.auth().signOut();
+});
 
 function mostrarErrorFirebase(e){
   console.error(e);
