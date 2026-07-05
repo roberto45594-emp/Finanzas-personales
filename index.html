@@ -402,6 +402,16 @@
         <h2>Respaldo local</h2>
         <button class="ghost" id="btn-export">Exportar datos (JSON)</button>
       </div>
+
+      <div class="card">
+        <h2>Registro de eventos (diagnóstico)</h2>
+        <p class="hint">Aquí queda constancia de cada intento de guardar o sincronizar, con hora exacta. Si algo falla, copia este registro y mándamelo (es más útil que una captura de pantalla).</p>
+        <div id="log-lista" style="max-height:220px;overflow-y:auto;font-family:'IBM Plex Mono',monospace;font-size:11.5px;line-height:1.6;background:#fdfcf8;border:1px solid var(--line);border-radius:4px;padding:8px;"></div>
+        <div class="row" style="margin-top:8px;">
+          <button class="ghost" id="btn-copy-log">Copiar registro</button>
+          <button class="ghost" id="btn-clear-log">Limpiar registro</button>
+        </div>
+      </div>
     </section>
   </main>
 </div>
@@ -428,6 +438,26 @@ function uid(){ return Date.now().toString(36) + Math.random().toString(36).slic
 function money(n){ return '$' + (Math.round((n||0)*100)/100).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
 function todayISO(){ return new Date().toISOString().slice(0,10); }
 
+/* ---------- Registro de eventos (diagnóstico) ---------- */
+const LS_LOG = 'finanzas_log_v1';
+let eventLog = [];
+try{ eventLog = JSON.parse(localStorage.getItem(LS_LOG) || '[]'); }catch(e){ eventLog = []; }
+
+function logEvent(msg, tipo){
+  const hora = new Date().toLocaleString('es-MX', { hour12:false });
+  eventLog.unshift({ hora, msg, tipo: tipo || 'info' });
+  eventLog = eventLog.slice(0, 50);
+  try{ localStorage.setItem(LS_LOG, JSON.stringify(eventLog)); }catch(e){}
+  renderLog();
+}
+function renderLog(){
+  const el = document.getElementById('log-lista');
+  if(!el) return;
+  if(eventLog.length === 0){ el.innerHTML = '<span style="color:var(--text-dim);">Sin eventos registrados aún.</span>'; return; }
+  const colores = { ok:'var(--green-2)', error:'var(--rust)', info:'var(--text-dim)' };
+  el.innerHTML = eventLog.map(e=>`<div style="color:${colores[e.tipo]||colores.info};">[${e.hora}] ${escapeHtml(e.msg)}</div>`).join('');
+}
+
 /* ---------- Firebase ---------- */
 function tryLoadFirebaseConfig(){
   const saved = localStorage.getItem(LS_FB);
@@ -448,11 +478,13 @@ function connectFirebase(cfg, silent){
     document.getElementById('auth-card').style.display = 'block';
     document.getElementById('fb-status-dot').className = 'status-dot off';
     document.getElementById('fb-status-text').textContent = 'Conectado al proyecto. Ingresa el código de acceso.';
+    logEvent('Conectado al proyecto Firebase: ' + cfg.projectId, 'ok');
     firebase.auth().onAuthStateChanged(handleAuthState);
   }catch(e){
     mode = 'local';
     document.getElementById('fb-status-dot').className = 'status-dot off';
     document.getElementById('fb-status-text').textContent = 'Error al conectar: ' + e.message;
+    logEvent('ERROR al conectar con Firebase: ' + e.message, 'error');
     if(!silent) alert('No se pudo conectar: ' + e.message);
   }
 }
@@ -467,6 +499,7 @@ function handleAuthState(user){
     document.getElementById('auth-status').textContent = 'Sesión activa. Tus datos se están sincronizando.';
     document.getElementById('auth-login-fields').style.display = 'none';
     document.getElementById('btn-auth-logout').style.display = 'block';
+    logEvent('Sesión iniciada. Sincronizando con Firestore.', 'ok');
     listenFirestore();
   } else {
     mode = 'local';
@@ -478,6 +511,7 @@ function handleAuthState(user){
     document.getElementById('auth-status').textContent = 'Ingresa el código de acceso para sincronizar.';
     document.getElementById('auth-login-fields').style.display = 'block';
     document.getElementById('btn-auth-logout').style.display = 'none';
+    logEvent('Sin sesión activa. Modo local (los datos no se sincronizan).', 'info');
   }
 }
 
@@ -506,6 +540,7 @@ function mostrarErrorFirebase(e){
     msg = 'No se encontró la base de datos. Confirma que ya creaste Firestore Database en la consola (Build → Firestore Database → Crear base de datos).';
   }
   document.getElementById('fb-status-text').textContent = 'Error: ' + msg;
+  logEvent('ERROR de sincronización (' + (e.code || 'desconocido') + '): ' + msg, 'error');
   alert('Firebase no pudo sincronizar:\n\n' + msg);
 }
 
@@ -523,6 +558,7 @@ function listenFirestore(){
   unsubMov = db.collection('movimientos').orderBy('fecha','desc').onSnapshot(snap=>{
     marcarConectado();
     movimientos = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    logEvent('Sincronización recibida: ' + movimientos.length + ' movimiento(s) en total.', 'info');
     renderAll();
   }, mostrarErrorFirebase);
   unsubDeu = db.collection('deudas').onSnapshot(snap=>{
@@ -555,16 +591,28 @@ function saveLocalTipos(){ localStorage.setItem(LS_TIPOS, JSON.stringify(tiposCo
 /* ---------- CRUD movimientos ---------- */
 async function addMovimiento(m){
   if(mode === 'firebase'){
-    await db.collection('movimientos').add(m);
+    try{
+      await db.collection('movimientos').add(m);
+      logEvent('Movimiento guardado en Firestore: ' + m.descripcion + ' (' + money(m.monto) + ')', 'ok');
+    }catch(e){
+      logEvent('ERROR al guardar movimiento: ' + e.message, 'error');
+      alert('No se pudo guardar el movimiento: ' + e.message);
+    }
   } else {
     movimientos.unshift({id:uid(), ...m});
     saveLocalMov();
+    logEvent('Movimiento guardado localmente: ' + m.descripcion, 'ok');
     renderAll();
   }
 }
 async function deleteMovimiento(id){
   if(mode === 'firebase'){
-    await db.collection('movimientos').doc(id).delete();
+    try{
+      await db.collection('movimientos').doc(id).delete();
+      logEvent('Movimiento eliminado en Firestore.', 'ok');
+    }catch(e){
+      logEvent('ERROR al eliminar movimiento: ' + e.message, 'error');
+    }
   } else {
     movimientos = movimientos.filter(x=>x.id!==id);
     saveLocalMov();
@@ -575,7 +623,13 @@ async function deleteMovimiento(id){
 /* ---------- CRUD deudas ---------- */
 async function addDeuda(d){
   if(mode === 'firebase'){
-    await db.collection('deudas').add(d);
+    try{
+      await db.collection('deudas').add(d);
+      logEvent('Deuda guardada en Firestore: ' + d.nombre, 'ok');
+    }catch(e){
+      logEvent('ERROR al guardar deuda: ' + e.message, 'error');
+      alert('No se pudo guardar la deuda: ' + e.message);
+    }
   } else {
     deudas.unshift({id:uid(), ...d});
     saveLocalDeu();
@@ -584,7 +638,13 @@ async function addDeuda(d){
 }
 async function deleteDeuda(id){
   if(mode === 'firebase'){
-    await db.collection('deudas').doc(id).delete();
+    try{
+      await db.collection('deudas').doc(id).delete();
+      logEvent('Deuda eliminada en Firestore.', 'ok');
+    }catch(e){
+      logEvent('ERROR al eliminar deuda: ' + e.message, 'error');
+      alert('No se pudo eliminar la deuda: ' + e.message);
+    }
   } else {
     deudas = deudas.filter(x=>x.id!==id);
     saveLocalDeu();
@@ -597,7 +657,13 @@ async function addTipo(nombre){
   if(tiposConfig.includes(nombre)) return;
   tiposConfig.push(nombre);
   if(mode === 'firebase'){
-    await db.collection('config').doc('tipos').set({list:tiposConfig});
+    try{
+      await db.collection('config').doc('tipos').set({list:tiposConfig});
+      logEvent('Tipo agregado: ' + nombre, 'ok');
+    }catch(e){
+      logEvent('ERROR al guardar tipo: ' + e.message, 'error');
+      alert('No se pudo guardar el tipo: ' + e.message);
+    }
   } else {
     saveLocalTipos();
     renderTiposUI();
@@ -609,7 +675,13 @@ async function deleteTipo(nombre){
   if(nombre === 'General') return;
   tiposConfig = tiposConfig.filter(t=>t!==nombre);
   if(mode === 'firebase'){
-    await db.collection('config').doc('tipos').set({list:tiposConfig});
+    try{
+      await db.collection('config').doc('tipos').set({list:tiposConfig});
+      logEvent('Tipo eliminado: ' + nombre, 'ok');
+    }catch(e){
+      logEvent('ERROR al eliminar tipo: ' + e.message, 'error');
+      alert('No se pudo eliminar el tipo: ' + e.message);
+    }
   } else {
     saveLocalTipos();
     renderTiposUI();
@@ -984,6 +1056,26 @@ document.getElementById('btn-export').addEventListener('click', ()=>{
   a.click();
 });
 
+document.getElementById('btn-copy-log').addEventListener('click', ()=>{
+  const texto = eventLog.map(e=>`[${e.hora}] ${e.tipo.toUpperCase()}: ${e.msg}`).join('\n') || 'Sin eventos registrados.';
+  const ta = document.createElement('textarea');
+  ta.value = texto;
+  document.body.appendChild(ta);
+  ta.select();
+  document.execCommand('copy');
+  document.body.removeChild(ta);
+  const btn = document.getElementById('btn-copy-log');
+  const original = btn.textContent;
+  btn.textContent = '¡Copiado!';
+  setTimeout(()=>btn.textContent = original, 1500);
+});
+
+document.getElementById('btn-clear-log').addEventListener('click', ()=>{
+  eventLog = [];
+  localStorage.setItem(LS_LOG, JSON.stringify(eventLog));
+  renderLog();
+});
+
 /* ---------- Render maestro ---------- */
 function renderAll(){
   renderHoy();
@@ -997,6 +1089,8 @@ populateFiltroTipo();
 renderTiposUI();
 renderAll();
 renderDeudas();
+renderLog();
+logEvent('App iniciada.', 'info');
 tryLoadFirebaseConfig();
 </script>
 </body>
