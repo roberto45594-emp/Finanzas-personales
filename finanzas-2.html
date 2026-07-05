@@ -1,0 +1,955 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mi Bitácora Financiera</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,600;9..144,700&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root{
+    --ink:#1c2620;
+    --ink-2:#28352c;
+    --paper:#efe9d8;
+    --paper-2:#e4dcc4;
+    --gold:#c19a2e;
+    --green:#2f6f4e;
+    --green-2:#1f4d36;
+    --rust:#a0432b;
+    --line:#c9bd9c;
+    --text-dim:#6b6555;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ink);
+    color:var(--paper);
+    font-family:'IBM Plex Sans',sans-serif;
+    -webkit-font-smoothing:antialiased;
+  }
+  .app{max-width:720px;margin:0 auto;min-height:100vh;background:var(--ink);display:flex;flex-direction:column;}
+
+  header{
+    padding:28px 20px 18px;
+    border-bottom:1px solid #3a473d;
+  }
+  header .eyebrow{
+    font-family:'IBM Plex Mono',monospace;
+    font-size:11px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--gold);
+    margin-bottom:4px;
+  }
+  header h1{
+    font-family:'Fraunces',serif;
+    font-weight:600;
+    font-size:28px;
+    margin:0;
+    color:var(--paper);
+  }
+  header p{margin:6px 0 0;color:#9aa39a;font-size:13.5px;}
+
+  nav.tabs{
+    display:flex;
+    overflow-x:auto;
+    background:var(--ink-2);
+    border-bottom:1px solid #3a473d;
+    position:sticky;top:0;z-index:10;
+  }
+  nav.tabs button{
+    flex:1 0 auto;
+    padding:13px 14px;
+    background:none;
+    border:none;
+    color:#9aa39a;
+    font-family:'IBM Plex Sans',sans-serif;
+    font-size:13px;
+    font-weight:600;
+    cursor:pointer;
+    border-bottom:2px solid transparent;
+    white-space:nowrap;
+  }
+  nav.tabs button.active{
+    color:var(--gold);
+    border-bottom-color:var(--gold);
+  }
+
+  main{flex:1;padding:20px 18px 60px;background:var(--paper);color:var(--ink);}
+  .view{display:none;}
+  .view.active{display:block;animation:fade .25s ease;}
+  @keyframes fade{from{opacity:0;transform:translateY(4px);}to{opacity:1;transform:translateY(0);}}
+
+  .card{
+    background:#fff;
+    border:1px solid var(--line);
+    border-radius:6px;
+    padding:16px;
+    margin-bottom:14px;
+  }
+  .card h2{
+    font-family:'Fraunces',serif;
+    font-size:17px;
+    margin:0 0 12px;
+    color:var(--ink);
+  }
+  label{display:block;font-size:12px;font-weight:600;color:var(--text-dim);margin:10px 0 4px;text-transform:uppercase;letter-spacing:0.04em;}
+  input,select{
+    width:100%;
+    padding:10px 11px;
+    border:1px solid var(--line);
+    border-radius:4px;
+    font-size:15px;
+    font-family:'IBM Plex Sans',sans-serif;
+    background:#fdfcf8;
+    color:var(--ink);
+  }
+  .row{display:flex;gap:10px;}
+  .row > *{flex:1;}
+  .segmented{display:flex;border:1px solid var(--line);border-radius:4px;overflow:hidden;margin-top:10px;}
+  .segmented button{
+    flex:1;padding:9px;border:none;background:#fdfcf8;color:var(--text-dim);
+    font-weight:600;font-size:13px;cursor:pointer;border-right:1px solid var(--line);
+  }
+  .segmented button:last-child{border-right:none;}
+  .segmented button.active.ingreso{background:var(--green);color:#fff;}
+  .segmented button.active.gasto{background:var(--rust);color:#fff;}
+  .segmented button.active{background:var(--ink);color:#fff;}
+
+  button.primary{
+    margin-top:14px;
+    width:100%;
+    padding:12px;
+    background:var(--ink);
+    color:var(--paper);
+    border:none;
+    border-radius:4px;
+    font-weight:600;
+    font-size:14px;
+    cursor:pointer;
+  }
+  button.primary:active{opacity:0.85;}
+  button.ghost{
+    background:none;border:1px solid var(--line);color:var(--ink);
+    padding:8px 12px;border-radius:4px;font-size:12.5px;font-weight:600;cursor:pointer;
+  }
+
+  .mov-item{
+    display:flex;justify-content:space-between;align-items:center;
+    padding:10px 0;border-bottom:1px solid #ece5d2;font-size:14px;
+  }
+  .mov-item:last-child{border-bottom:none;}
+  .mov-item .desc{font-weight:500;}
+  .mov-item .cat{font-size:11px;color:var(--text-dim);text-transform:uppercase;letter-spacing:0.03em;}
+  .mov-item .cat.hormiga{color:var(--rust);}
+  .mov-item .amt.ingreso{color:var(--green-2);font-weight:600;}
+  .mov-item .amt.gasto{color:var(--rust);font-weight:600;}
+  .mov-item .del{color:#b8ae94;cursor:pointer;margin-left:10px;font-size:12px;}
+
+  .stat-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px;}
+  .stat{background:#fff;border:1px solid var(--line);border-radius:6px;padding:14px;}
+  .stat .label{font-size:11px;text-transform:uppercase;letter-spacing:0.05em;color:var(--text-dim);font-weight:600;}
+  .stat .value{font-family:'Fraunces',serif;font-size:22px;margin-top:4px;}
+  .stat .value.pos{color:var(--green-2);}
+  .stat .value.neg{color:var(--rust);}
+
+  .stamp{
+    display:inline-block;
+    border:3px solid currentColor;
+    border-radius:8px;
+    padding:8px 16px;
+    font-family:'IBM Plex Mono',monospace;
+    font-weight:700;
+    font-size:13px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    transform:rotate(-3deg);
+    margin:6px 0 14px;
+  }
+  .stamp.ok{color:var(--green-2);}
+  .stamp.warn{color:var(--gold);}
+  .stamp.bad{color:var(--rust);}
+
+  .period-toggle{display:flex;gap:8px;margin-bottom:14px;}
+  .period-toggle button{
+    flex:1;padding:9px;border:1px solid var(--line);background:#fff;border-radius:4px;
+    font-weight:600;font-size:13px;cursor:pointer;color:var(--text-dim);
+  }
+  .period-toggle button.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
+
+  .debt-item{border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:10px;background:#fff;}
+  .debt-item .top{display:flex;justify-content:space-between;font-weight:600;}
+  .debt-item .meta{font-size:12px;color:var(--text-dim);margin-top:4px;}
+  .debt-item .bar{height:6px;background:#ece5d2;border-radius:3px;margin-top:8px;overflow:hidden;}
+  .debt-item .bar-fill{height:100%;background:var(--rust);}
+  .rank{
+    display:inline-block;width:20px;height:20px;border-radius:50%;background:var(--ink);color:var(--paper);
+    font-size:11px;font-weight:700;text-align:center;line-height:20px;margin-right:8px;
+  }
+
+  textarea.prompt-box{
+    width:100%;min-height:280px;font-family:'IBM Plex Mono',monospace;font-size:12.5px;
+    padding:12px;border:1px solid var(--line);border-radius:4px;background:#fdfcf8;color:var(--ink);
+    line-height:1.5;
+  }
+  .hint{font-size:12.5px;color:var(--text-dim);margin-top:8px;line-height:1.5;}
+  .status-dot{display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:6px;}
+  .status-dot.on{background:var(--green);}
+  .status-dot.off{background:var(--rust);}
+  .empty{color:var(--text-dim);font-size:13.5px;padding:8px 0;}
+  canvas{max-height:220px;}
+</style>
+</head>
+<body>
+<div class="app">
+  <header>
+    <div class="eyebrow">Bitácora financiera personal</div>
+    <h1>Mis Finanzas</h1>
+    <p>Registro simple · reportes · plan para salir de deudas</p>
+  </header>
+
+  <nav class="tabs">
+    <button class="tab-btn active" data-view="registro">Registro</button>
+    <button class="tab-btn" data-view="reportes">Reportes</button>
+    <button class="tab-btn" data-view="deudas">Deudas</button>
+    <button class="tab-btn" data-view="diagnostico">Diagnóstico</button>
+    <button class="tab-btn" data-view="datos">Datos</button>
+  </nav>
+
+  <main>
+    <!-- REGISTRO -->
+    <section id="view-registro" class="view active">
+      <div class="card">
+        <h2>Agregar movimiento</h2>
+        <div class="segmented">
+          <button type="button" class="tipo-btn active ingreso" data-tipo="ingreso">Ingreso</button>
+          <button type="button" class="tipo-btn gasto" data-tipo="gasto">Gasto</button>
+        </div>
+        <label>Categoría</label>
+        <select id="mov-categoria">
+          <option value="fijo">Fijo</option>
+          <option value="variable">Variable</option>
+          <option value="hormiga">Gasto hormiga</option>
+        </select>
+        <label>Tipo</label>
+        <select id="mov-tipocat"></select>
+        <div class="row">
+          <div>
+            <label>Monto (MXN)</label>
+            <input type="number" id="mov-monto" placeholder="0.00" step="0.01" inputmode="decimal">
+          </div>
+          <div>
+            <label>Fecha</label>
+            <input type="date" id="mov-fecha">
+          </div>
+        </div>
+        <label>Descripción</label>
+        <input type="text" id="mov-desc" placeholder="Ej. Despensa, sueldo quincena...">
+        <button class="primary" id="btn-add-mov">Guardar movimiento</button>
+      </div>
+
+      <div class="card">
+        <h2>Tipos personalizados</h2>
+        <p class="hint">Edita la lista de "Tipo" que aparece al registrar un movimiento. Útil para separar tu sueldo de tus ingresos y gastos de Servicios Robert's, escuela, etc.</p>
+        <div class="row">
+          <input type="text" id="nuevo-tipo" placeholder="Ej. Viajes">
+          <button class="ghost" id="btn-add-tipo" style="flex:0 0 auto;">Agregar</button>
+        </div>
+        <div id="tipos-lista" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <h2>Hoy</h2>
+        <div id="hoy-lista"><p class="empty">Sin movimientos registrados hoy.</p></div>
+      </div>
+    </section>
+
+    <!-- REPORTES -->
+    <section id="view-reportes" class="view">
+      <div class="period-toggle">
+        <button class="periodo-btn active" data-periodo="dia">Diario</button>
+        <button class="periodo-btn" data-periodo="semana">Semanal</button>
+        <button class="periodo-btn" data-periodo="mes">Mensual</button>
+      </div>
+
+      <div class="card" style="padding:14px 16px;">
+        <label style="margin-top:0;">Filtrar por tipo</label>
+        <select id="filtro-tipo"></select>
+      </div>
+
+      <div id="stamp-container"></div>
+
+      <div class="stat-grid">
+        <div class="stat"><div class="label">Ingresos</div><div class="value pos" id="stat-ingresos">$0</div></div>
+        <div class="stat"><div class="label">Gastos</div><div class="value neg" id="stat-gastos">$0</div></div>
+        <div class="stat"><div class="label">Ahorro</div><div class="value" id="stat-ahorro">$0</div></div>
+        <div class="stat"><div class="label">% Ahorro sobre ingreso</div><div class="value" id="stat-pct">0%</div></div>
+      </div>
+
+      <div class="card">
+        <h2>Gasto hormiga del periodo</h2>
+        <div class="value neg" id="stat-hormiga" style="font-family:'Fraunces',serif;font-size:20px;">$0</div>
+        <p class="hint">Estos son pagos pequeños y frecuentes (cafés, antojos, apps) que rara vez notamos pero que restan mucho a tu ahorro. Fonacot los llama "gastos hormiga".</p>
+      </div>
+
+      <div class="card">
+        <h2>Ingresos vs. gastos</h2>
+        <canvas id="chart-reporte"></canvas>
+      </div>
+
+      <div class="card" id="comparacion-card" style="display:none;">
+        <h2>Esta semana vs. semana anterior</h2>
+        <div class="stat-grid">
+          <div class="stat"><div class="label">Ahorro esta semana</div><div class="value" id="comp-ahorro-actual">$0</div></div>
+          <div class="stat"><div class="label">Ahorro semana anterior</div><div class="value" id="comp-ahorro-previa">$0</div></div>
+        </div>
+        <p class="hint" id="comp-texto"></p>
+      </div>
+    </section>
+
+    <!-- DEUDAS -->
+    <section id="view-deudas" class="view">
+      <div class="card">
+        <h2>Agregar deuda</h2>
+        <label>Nombre</label>
+        <input type="text" id="deuda-nombre" placeholder="Ej. Tarjeta BBVA, Crédito Fonacot...">
+        <div class="row">
+          <div>
+            <label>Saldo actual</label>
+            <input type="number" id="deuda-saldo" placeholder="0.00">
+          </div>
+          <div>
+            <label>Tasa interés anual %</label>
+            <input type="number" id="deuda-tasa" placeholder="0">
+          </div>
+        </div>
+        <label>Pago mínimo mensual</label>
+        <input type="number" id="deuda-pago" placeholder="0.00">
+        <button class="primary" id="btn-add-deuda">Guardar deuda</button>
+      </div>
+
+      <div class="card">
+        <h2>Estrategia de pago</h2>
+        <div class="segmented">
+          <button type="button" class="metodo-btn active" data-metodo="avalancha">Avalancha (mayor interés primero)</button>
+        </div>
+        <div class="segmented" style="margin-top:6px;">
+          <button type="button" class="metodo-btn" data-metodo="bola">Bola de nieve (saldo más chico primero)</button>
+        </div>
+        <p class="hint" id="deuda-regla-hint"></p>
+      </div>
+
+      <div class="card">
+        <h2>Tus deudas ordenadas</h2>
+        <div id="deudas-lista"><p class="empty">Aún no registras deudas. ¡Bien por ti, o agrega la primera para armar tu plan!</p></div>
+      </div>
+    </section>
+
+    <!-- DIAGNOSTICO -->
+    <section id="view-diagnostico" class="view">
+      <div class="card">
+        <h2>Plan de Salud Financiera con IA</h2>
+        <p class="hint">Genera un prompt con tus datos reales de los últimos 30 días y tus deudas. Pégalo en Gemini, ChatGPT o Claude para recibir un plan de salida de deudas y hábitos, como una sesión de coaching financiero.</p>
+        <button class="primary" id="btn-gen-prompt">Generar prompt</button>
+      </div>
+      <div class="card" id="prompt-card" style="display:none;">
+        <h2>Prompt generado</h2>
+        <textarea class="prompt-box" id="prompt-output" readonly></textarea>
+        <button class="ghost" id="btn-copy-prompt" style="margin-top:10px;">Copiar al portapapeles</button>
+      </div>
+      <div class="card">
+        <h2>Frase para hoy</h2>
+        <p id="frase-dia" style="font-family:'Fraunces',serif;font-size:16px;font-style:italic;color:var(--ink-2);"></p>
+      </div>
+    </section>
+
+    <!-- DATOS -->
+    <section id="view-datos" class="view">
+      <div class="card">
+        <h2>Conexión Firebase</h2>
+        <p class="hint"><span class="status-dot off" id="fb-status-dot"></span><span id="fb-status-text">No conectado — usando almacenamiento local en este dispositivo.</span></p>
+        <label>apiKey</label>
+        <input type="text" id="fb-apiKey">
+        <label>authDomain</label>
+        <input type="text" id="fb-authDomain">
+        <label>projectId</label>
+        <input type="text" id="fb-projectId">
+        <label>storageBucket</label>
+        <input type="text" id="fb-storageBucket">
+        <label>messagingSenderId</label>
+        <input type="text" id="fb-messagingSenderId">
+        <label>appId</label>
+        <input type="text" id="fb-appId">
+        <button class="primary" id="btn-fb-connect">Conectar y sincronizar</button>
+        <p class="hint">Usa el mismo proyecto de Firebase de tu Trading Playbook (o crea uno nuevo) para tener tus finanzas sincronizadas entre dispositivos.</p>
+      </div>
+      <div class="card">
+        <h2>Respaldo local</h2>
+        <button class="ghost" id="btn-export">Exportar datos (JSON)</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script>
+/* ---------- Estado y almacenamiento ---------- */
+let db = null;
+let mode = 'local'; // 'local' | 'firebase'
+let movimientos = [];
+let deudas = [];
+let tiposConfig = [];
+let unsubMov = null, unsubDeu = null, unsubTipos = null;
+let metodoActual = 'avalancha';
+let periodoActual = 'dia';
+
+const DEFAULT_TIPOS = ['General','Comida','Gasolina','Negocio','Escuela RE','Escuela AN','Escuela HV','Escuela SC'];
+
+const LS_MOV = 'finanzas_movimientos_v1';
+const LS_DEU = 'finanzas_deudas_v1';
+const LS_FB = 'finanzas_fb_config_v1';
+const LS_TIPOS = 'finanzas_tipos_v1';
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+function money(n){ return '$' + (Math.round((n||0)*100)/100).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
+function todayISO(){ return new Date().toISOString().slice(0,10); }
+
+/* ---------- Firebase ---------- */
+function tryLoadFirebaseConfig(){
+  const saved = localStorage.getItem(LS_FB);
+  if(saved){
+    try{
+      const cfg = JSON.parse(saved);
+      Object.keys(cfg).forEach(k=>{ const el = document.getElementById('fb-'+k); if(el) el.value = cfg[k]; });
+      connectFirebase(cfg, true);
+    }catch(e){}
+  }
+}
+
+function connectFirebase(cfg, silent){
+  try{
+    if(!firebase.apps.length){ firebase.initializeApp(cfg); } else { firebase.app(); }
+    db = firebase.firestore();
+    mode = 'firebase';
+    localStorage.setItem(LS_FB, JSON.stringify(cfg));
+    document.getElementById('fb-status-dot').className = 'status-dot on';
+    document.getElementById('fb-status-text').textContent = 'Conectando a Firebase...';
+    listenFirestore();
+  }catch(e){
+    mode = 'local';
+    document.getElementById('fb-status-dot').className = 'status-dot off';
+    document.getElementById('fb-status-text').textContent = 'Error al conectar: ' + e.message;
+    if(!silent) alert('No se pudo conectar: ' + e.message);
+  }
+}
+
+function mostrarErrorFirebase(e){
+  console.error(e);
+  mode = 'local';
+  document.getElementById('fb-status-dot').className = 'status-dot off';
+  let msg = e.message || String(e);
+  if(e.code === 'permission-denied'){
+    msg = 'Permiso denegado. Ve a Firestore Database → Reglas en la consola de Firebase y confirma que dice "allow read, write: if true;" (y que le diste clic a Publicar).';
+  } else if(e.code === 'unavailable' || msg.includes('offline')){
+    msg = 'No se pudo comunicar con Firestore. Revisa tu conexión a internet o que el projectId esté escrito exactamente igual que en la consola.';
+  } else if(e.code === 'not-found'){
+    msg = 'No se encontró la base de datos. Confirma que ya creaste Firestore Database en la consola (Build → Firestore Database → Crear base de datos).';
+  }
+  document.getElementById('fb-status-text').textContent = 'Error: ' + msg;
+  alert('Firebase no pudo sincronizar:\n\n' + msg);
+}
+
+function listenFirestore(){
+  if(unsubMov) unsubMov();
+  if(unsubDeu) unsubDeu();
+  if(unsubTipos) unsubTipos();
+  let confirmado = false;
+  const marcarConectado = ()=>{
+    if(confirmado) return;
+    confirmado = true;
+    document.getElementById('fb-status-dot').className = 'status-dot on';
+    document.getElementById('fb-status-text').textContent = 'Conectado a Firebase — tus datos se sincronizan entre dispositivos.';
+  };
+  unsubMov = db.collection('movimientos').orderBy('fecha','desc').onSnapshot(snap=>{
+    marcarConectado();
+    movimientos = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    renderAll();
+  }, mostrarErrorFirebase);
+  unsubDeu = db.collection('deudas').onSnapshot(snap=>{
+    deudas = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    renderDeudas();
+  }, mostrarErrorFirebase);
+  unsubTipos = db.collection('config').doc('tipos').onSnapshot(doc=>{
+    if(doc.exists && Array.isArray(doc.data().list) && doc.data().list.length){
+      tiposConfig = doc.data().list;
+    } else {
+      tiposConfig = DEFAULT_TIPOS.slice();
+      db.collection('config').doc('tipos').set({list:tiposConfig}).catch(mostrarErrorFirebase);
+    }
+    renderTiposUI();
+    populateTipoSelect();
+    populateFiltroTipo();
+  }, mostrarErrorFirebase);
+}
+
+function loadLocal(){
+  movimientos = JSON.parse(localStorage.getItem(LS_MOV) || '[]');
+  deudas = JSON.parse(localStorage.getItem(LS_DEU) || '[]');
+  const savedTipos = JSON.parse(localStorage.getItem(LS_TIPOS) || 'null');
+  tiposConfig = (savedTipos && savedTipos.length) ? savedTipos : DEFAULT_TIPOS.slice();
+}
+function saveLocalMov(){ localStorage.setItem(LS_MOV, JSON.stringify(movimientos)); }
+function saveLocalDeu(){ localStorage.setItem(LS_DEU, JSON.stringify(deudas)); }
+function saveLocalTipos(){ localStorage.setItem(LS_TIPOS, JSON.stringify(tiposConfig)); }
+
+/* ---------- CRUD movimientos ---------- */
+async function addMovimiento(m){
+  if(mode === 'firebase'){
+    await db.collection('movimientos').add(m);
+  } else {
+    movimientos.unshift({id:uid(), ...m});
+    saveLocalMov();
+    renderAll();
+  }
+}
+async function deleteMovimiento(id){
+  if(mode === 'firebase'){
+    await db.collection('movimientos').doc(id).delete();
+  } else {
+    movimientos = movimientos.filter(x=>x.id!==id);
+    saveLocalMov();
+    renderAll();
+  }
+}
+
+/* ---------- CRUD deudas ---------- */
+async function addDeuda(d){
+  if(mode === 'firebase'){
+    await db.collection('deudas').add(d);
+  } else {
+    deudas.unshift({id:uid(), ...d});
+    saveLocalDeu();
+    renderDeudas();
+  }
+}
+async function deleteDeuda(id){
+  if(mode === 'firebase'){
+    await db.collection('deudas').doc(id).delete();
+  } else {
+    deudas = deudas.filter(x=>x.id!==id);
+    saveLocalDeu();
+    renderDeudas();
+  }
+}
+
+/* ---------- CRUD tipos ---------- */
+async function addTipo(nombre){
+  if(tiposConfig.includes(nombre)) return;
+  tiposConfig.push(nombre);
+  if(mode === 'firebase'){
+    await db.collection('config').doc('tipos').set({list:tiposConfig});
+  } else {
+    saveLocalTipos();
+    renderTiposUI();
+    populateTipoSelect();
+    populateFiltroTipo();
+  }
+}
+async function deleteTipo(nombre){
+  if(nombre === 'General') return;
+  tiposConfig = tiposConfig.filter(t=>t!==nombre);
+  if(mode === 'firebase'){
+    await db.collection('config').doc('tipos').set({list:tiposConfig});
+  } else {
+    saveLocalTipos();
+    renderTiposUI();
+    populateTipoSelect();
+    populateFiltroTipo();
+  }
+}
+
+/* ---------- Tabs ---------- */
+document.querySelectorAll('.tab-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tab-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.view').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('view-'+btn.dataset.view).classList.add('active');
+    if(btn.dataset.view === 'reportes') renderReporte();
+  });
+});
+
+/* ---------- Formulario registro ---------- */
+let tipoActual = 'ingreso';
+document.querySelectorAll('.tipo-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.tipo-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    tipoActual = btn.dataset.tipo;
+    const cat = document.getElementById('mov-categoria');
+    if(tipoActual === 'ingreso'){
+      cat.innerHTML = '<option value="fijo">Fijo</option><option value="variable">Variable</option>';
+    } else {
+      cat.innerHTML = '<option value="fijo">Fijo</option><option value="variable">Variable</option><option value="hormiga">Gasto hormiga</option>';
+    }
+  });
+});
+
+document.getElementById('mov-fecha').value = todayISO();
+
+document.getElementById('btn-add-mov').addEventListener('click', async ()=>{
+  const monto = parseFloat(document.getElementById('mov-monto').value);
+  const fecha = document.getElementById('mov-fecha').value || todayISO();
+  const categoria = document.getElementById('mov-categoria').value;
+  const tipoCat = document.getElementById('mov-tipocat').value || 'General';
+  const desc = document.getElementById('mov-desc').value.trim() || (tipoActual === 'ingreso' ? 'Ingreso' : 'Gasto');
+  if(!monto || monto <= 0){ alert('Ingresa un monto válido.'); return; }
+  await addMovimiento({ tipo: tipoActual, categoria, tipoCat, monto, descripcion: desc, fecha, timestamp: Date.now() });
+  document.getElementById('mov-monto').value = '';
+  document.getElementById('mov-desc').value = '';
+});
+
+document.getElementById('btn-add-tipo').addEventListener('click', async ()=>{
+  const input = document.getElementById('nuevo-tipo');
+  const nombre = input.value.trim();
+  if(!nombre){ return; }
+  await addTipo(nombre);
+  input.value = '';
+});
+
+function populateTipoSelect(){
+  const sel = document.getElementById('mov-tipocat');
+  const previo = sel.value;
+  sel.innerHTML = tiposConfig.map(t=>`<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+  if(tiposConfig.includes(previo)) sel.value = previo;
+}
+
+function populateFiltroTipo(){
+  const sel = document.getElementById('filtro-tipo');
+  const previo = sel.value || 'todos';
+  sel.innerHTML = '<option value="todos">Todos (general)</option>' +
+    tiposConfig.map(t=>`<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+  sel.value = tiposConfig.includes(previo) || previo === 'todos' ? previo : 'todos';
+}
+
+function renderTiposUI(){
+  const el = document.getElementById('tipos-lista');
+  el.innerHTML = tiposConfig.map(t=>`
+    <span style="display:inline-flex;align-items:center;background:#fdfcf8;border:1px solid var(--line);border-radius:14px;padding:5px 10px;margin:0 6px 6px 0;font-size:12.5px;">
+      ${escapeHtml(t)}
+      ${t !== 'General' ? `<span class="del-tipo" data-tipo="${escapeHtml(t)}" style="margin-left:6px;color:var(--rust);cursor:pointer;">✕</span>` : ''}
+    </span>`).join('');
+  el.querySelectorAll('.del-tipo').forEach(d=>d.addEventListener('click', ()=>deleteTipo(d.dataset.tipo)));
+}
+
+document.getElementById('filtro-tipo').addEventListener('change', renderReporte);
+
+/* ---------- Render: hoy ---------- */
+function renderHoy(){
+  const hoy = todayISO();
+  const list = movimientos.filter(m=>m.fecha === hoy).sort((a,b)=>(b.timestamp||0)-(a.timestamp||0));
+  const el = document.getElementById('hoy-lista');
+  if(list.length === 0){ el.innerHTML = '<p class="empty">Sin movimientos registrados hoy.</p>'; return; }
+  el.innerHTML = list.map(m=>`
+    <div class="mov-item">
+      <div>
+        <div class="desc">${escapeHtml(m.descripcion)}</div>
+        <div class="cat ${m.categoria === 'hormiga' ? 'hormiga' : ''}">${m.categoria} · ${escapeHtml(m.tipoCat || 'General')}</div>
+      </div>
+      <div style="display:flex;align-items:center;">
+        <span class="amt ${m.tipo}">${m.tipo === 'ingreso' ? '+' : '-'}${money(m.monto)}</span>
+        <span class="del" data-id="${m.id}">Borrar</span>
+      </div>
+    </div>`).join('');
+  el.querySelectorAll('.del').forEach(d=>d.addEventListener('click', ()=>deleteMovimiento(d.dataset.id)));
+}
+
+function escapeHtml(s){ const d=document.createElement('div'); d.textContent = s; return d.innerHTML; }
+
+/* ---------- Reportes ---------- */
+document.querySelectorAll('.periodo-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.periodo-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    periodoActual = btn.dataset.periodo;
+    renderReporte();
+  });
+});
+
+function rangoFechas(periodo){
+  const hoy = new Date();
+  let start = new Date(hoy);
+  if(periodo === 'dia'){
+    // solo hoy
+  } else if(periodo === 'semana'){
+    start.setDate(hoy.getDate() - 6);
+  } else if(periodo === 'mes'){
+    start = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  }
+  return { start: start.toISOString().slice(0,10), end: hoy.toISOString().slice(0,10) };
+}
+
+let chartInstance = null;
+function renderReporte(){
+  const { start, end } = rangoFechas(periodoActual);
+  const filtroTipo = document.getElementById('filtro-tipo').value || 'todos';
+  let enRango = movimientos.filter(m => m.fecha >= start && m.fecha <= end);
+  if(filtroTipo !== 'todos'){ enRango = enRango.filter(m => (m.tipoCat || 'General') === filtroTipo); }
+  const ingresos = enRango.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+m.monto,0);
+  const gastos = enRango.filter(m=>m.tipo==='gasto').reduce((s,m)=>s+m.monto,0);
+  const hormiga = enRango.filter(m=>m.tipo==='gasto' && m.categoria==='hormiga').reduce((s,m)=>s+m.monto,0);
+  const ahorro = ingresos - gastos;
+  const pct = ingresos > 0 ? (ahorro/ingresos*100) : 0;
+
+  document.getElementById('stat-ingresos').textContent = money(ingresos);
+  document.getElementById('stat-gastos').textContent = money(gastos);
+  const ahorroEl = document.getElementById('stat-ahorro');
+  ahorroEl.textContent = money(ahorro);
+  ahorroEl.className = 'value ' + (ahorro >= 0 ? 'pos' : 'neg');
+  const pctEl = document.getElementById('stat-pct');
+  pctEl.textContent = pct.toFixed(1) + '%';
+  pctEl.className = 'value ' + (pct >= 10 ? 'pos' : 'neg');
+  document.getElementById('stat-hormiga').textContent = money(hormiga);
+
+  // Sello de diagnóstico
+  const stampEl = document.getElementById('stamp-container');
+  let cls = 'bad', texto = 'FINANZAS EN RIESGO';
+  if(pct >= 10){ cls = 'ok'; texto = 'FINANZAS SALUDABLES'; }
+  else if(ahorro >= 0){ cls = 'warn'; texto = 'AHORRO POR DEBAJO DE META'; }
+  stampEl.innerHTML = `<div class="stamp ${cls}">${texto}</div>`;
+
+  // Comparación semanal (solo aplica en vista semana)
+  const compCard = document.getElementById('comparacion-card');
+  if(periodoActual === 'semana'){
+    compCard.style.display = 'block';
+    const finPrevia = new Date(start); finPrevia.setDate(finPrevia.getDate() - 1);
+    const inicioPrevia = new Date(finPrevia); inicioPrevia.setDate(inicioPrevia.getDate() - 6);
+    const startPrevia = inicioPrevia.toISOString().slice(0,10);
+    const endPrevia = finPrevia.toISOString().slice(0,10);
+    const enPrevia = movimientos.filter(m => m.fecha >= startPrevia && m.fecha <= endPrevia);
+    const enPreviaFiltrada = filtroTipo !== 'todos' ? enPrevia.filter(m => (m.tipoCat || 'General') === filtroTipo) : enPrevia;
+    const ingresosPrevia = enPreviaFiltrada.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+m.monto,0);
+    const gastosPrevia = enPreviaFiltrada.filter(m=>m.tipo==='gasto').reduce((s,m)=>s+m.monto,0);
+    const ahorroPrevia = ingresosPrevia - gastosPrevia;
+
+    const actualEl = document.getElementById('comp-ahorro-actual');
+    const previaEl = document.getElementById('comp-ahorro-previa');
+    actualEl.textContent = money(ahorro);
+    actualEl.className = 'value ' + (ahorro >= 0 ? 'pos' : 'neg');
+    previaEl.textContent = money(ahorroPrevia);
+    previaEl.className = 'value ' + (ahorroPrevia >= 0 ? 'pos' : 'neg');
+
+    const texto = document.getElementById('comp-texto');
+    if(enPreviaFiltrada.length === 0 && enRango.length === 0){
+      texto.textContent = 'Aún no hay suficientes datos para comparar dos semanas.';
+    } else if(ahorro > ahorroPrevia){
+      texto.textContent = `Mejoraste tu ahorro en ${money(ahorro - ahorroPrevia)} respecto a la semana anterior. Vas por buen camino.`;
+    } else if(ahorro < ahorroPrevia){
+      texto.textContent = `Tu ahorro bajó ${money(ahorroPrevia - ahorro)} respecto a la semana anterior. Revisa en qué categoría subió el gasto.`;
+    } else {
+      texto.textContent = 'Tu ahorro se mantuvo igual que la semana anterior.';
+    }
+  } else {
+    compCard.style.display = 'none';
+  }
+
+  // Chart
+  const ctx = document.getElementById('chart-reporte').getContext('2d');
+  if(chartInstance) chartInstance.destroy();
+  chartInstance = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ['Ingresos','Gastos','Ahorro'],
+      datasets: [{
+        data: [ingresos, gastos, ahorro],
+        backgroundColor: ['#2f6f4e','#a0432b', ahorro>=0 ? '#c19a2e' : '#a0432b'],
+        borderRadius: 4
+      }]
+    },
+    options: {
+      plugins:{ legend:{ display:false } },
+      scales:{ y:{ beginAtZero:true } }
+    }
+  });
+}
+
+/* ---------- Deudas ---------- */
+document.getElementById('btn-add-deuda').addEventListener('click', async ()=>{
+  const nombre = document.getElementById('deuda-nombre').value.trim();
+  const saldo = parseFloat(document.getElementById('deuda-saldo').value);
+  const tasa = parseFloat(document.getElementById('deuda-tasa').value) || 0;
+  const pago = parseFloat(document.getElementById('deuda-pago').value) || 0;
+  if(!nombre || !saldo || saldo <= 0){ alert('Ingresa nombre y saldo válidos.'); return; }
+  await addDeuda({ nombre, saldo, tasa, pago });
+  document.getElementById('deuda-nombre').value = '';
+  document.getElementById('deuda-saldo').value = '';
+  document.getElementById('deuda-tasa').value = '';
+  document.getElementById('deuda-pago').value = '';
+});
+
+document.querySelectorAll('.metodo-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.metodo-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    metodoActual = btn.dataset.metodo;
+    renderDeudas();
+  });
+});
+
+function renderDeudas(){
+  const hint = document.getElementById('deuda-regla-hint');
+  hint.textContent = metodoActual === 'avalancha'
+    ? 'Avalancha: paga primero la deuda con mayor tasa de interés. Matemáticamente es lo que menos intereses te cuesta.'
+    : 'Bola de nieve: paga primero la deuda con menor saldo. Ganas motivación al liquidarla rápido, aunque pagues algo más de interés.';
+
+  const ordenadas = [...deudas].sort((a,b)=> metodoActual === 'avalancha' ? b.tasa - a.tasa : a.saldo - b.saldo);
+  const totalDeuda = deudas.reduce((s,d)=>s+d.saldo,0);
+  const el = document.getElementById('deudas-lista');
+  if(ordenadas.length === 0){
+    el.innerHTML = '<p class="empty">Aún no registras deudas. ¡Bien por ti, o agrega la primera para armar tu plan!</p>';
+    return;
+  }
+  el.innerHTML = ordenadas.map((d,i)=>{
+    const pctDeTotal = totalDeuda > 0 ? (d.saldo/totalDeuda*100) : 0;
+    return `
+    <div class="debt-item">
+      <div class="top">
+        <span><span class="rank">${i+1}</span>${escapeHtml(d.nombre)}</span>
+        <span class="del" data-id="${d.id}" style="color:#b8ae94;font-weight:400;font-size:12px;cursor:pointer;">Borrar</span>
+      </div>
+      <div class="meta">Saldo: ${money(d.saldo)} · Tasa: ${d.tasa}% anual · Pago mínimo: ${money(d.pago)}</div>
+      <div class="bar"><div class="bar-fill" style="width:${Math.min(pctDeTotal,100)}%"></div></div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.del').forEach(d=>d.addEventListener('click', ()=>deleteDeuda(d.dataset.id)));
+}
+
+/* ---------- Diagnóstico / Prompt IA ---------- */
+const frases = [
+  "Un crédito no es un ingreso adicional: es dinero que tiene un costo.",
+  "Nunca destines más del 20% de tus ingresos mensuales al pago de créditos.",
+  "Ahorrar antes de gastar convierte el ahorro en un hábito, no en lo que sobra.",
+  "El gasto hormiga no se siente, pero se acumula. Revísalo cada semana.",
+  "No contrates un crédito nuevo si no has terminado de pagar otro.",
+  "Registrar tus gastos con la mente no es suficiente: escríbelos.",
+  "Lo que compres a crédito debe darte beneficio por más tiempo del que tardas en pagarlo.",
+  "Antes de pedir un crédito, pregúntate: ¿esto es para gastar o para construir patrimonio?",
+  "La disciplina de hoy con tu dinero es la libertad de mañana.",
+  "Cada peso que no gastas en algo innecesario es un peso que trabaja para ti."
+];
+document.getElementById('frase-dia').textContent = '"' + frases[new Date().getDate() % frases.length] + '"';
+
+document.getElementById('btn-gen-prompt').addEventListener('click', ()=>{
+  const hoy = new Date();
+  const hace30 = new Date(hoy); hace30.setDate(hoy.getDate()-30);
+  const start = hace30.toISOString().slice(0,10);
+  const end = hoy.toISOString().slice(0,10);
+  const enRango = movimientos.filter(m => m.fecha >= start && m.fecha <= end);
+  const ingresos = enRango.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+m.monto,0);
+  const gastos = enRango.filter(m=>m.tipo==='gasto').reduce((s,m)=>s+m.monto,0);
+  const porCategoria = {};
+  enRango.filter(m=>m.tipo==='gasto').forEach(m=>{ porCategoria[m.categoria] = (porCategoria[m.categoria]||0) + m.monto; });
+  const porTipo = {};
+  enRango.forEach(m=>{
+    const key = m.tipoCat || 'General';
+    if(!porTipo[key]) porTipo[key] = { ingresos:0, gastos:0 };
+    porTipo[key][m.tipo === 'ingreso' ? 'ingresos' : 'gastos'] += m.monto;
+  });
+  const ahorro = ingresos - gastos;
+  const pct = ingresos > 0 ? (ahorro/ingresos*100).toFixed(1) : '0';
+  const totalDeuda = deudas.reduce((s,d)=>s+d.saldo,0);
+  const pagoMinTotal = deudas.reduce((s,d)=>s+d.pago,0);
+
+  const listaDeudas = deudas.length
+    ? deudas.map(d=>`  - ${d.nombre}: saldo ${money(d.saldo)}, tasa ${d.tasa}% anual, pago mínimo ${money(d.pago)}`).join('\n')
+    : '  - No registra deudas actualmente.';
+
+  const listaCategorias = Object.keys(porCategoria).length
+    ? Object.entries(porCategoria).map(([c,v])=>`  - ${c}: ${money(v)}`).join('\n')
+    : '  - Sin gastos registrados en el periodo.';
+
+  const listaTipos = Object.keys(porTipo).length
+    ? Object.entries(porTipo).map(([t,v])=>`  - ${t}: ingresos ${money(v.ingresos)}, gastos ${money(v.gastos)}, neto ${money(v.ingresos - v.gastos)}`).join('\n')
+    : '  - Sin movimientos clasificados por tipo.';
+
+  const prompt = `Actúa como un coach de finanzas personales experto en salud financiera y salida de deudas, con un enfoque cercano pero directo (como una sesión de terapia financiera breve).
+
+DATOS REALES DE LOS ÚLTIMOS 30 DÍAS (${start} a ${end}):
+- Ingresos totales: ${money(ingresos)}
+- Gastos totales: ${money(gastos)}
+- Ahorro del periodo: ${money(ahorro)} (${pct}% de los ingresos)
+- Gastos por categoría:
+${listaCategorias}
+- Neto por tipo (sueldo, Negocio, escuela, etc.):
+${listaTipos}
+
+DEUDAS REGISTRADAS:
+${listaDeudas}
+- Deuda total: ${money(totalDeuda)}
+- Pago mínimo mensual combinado: ${money(pagoMinTotal)}
+
+Con base en estos datos reales, genera un "Plan de Salud Financiera" breve que incluya:
+1. Diagnóstico honesto de mis hábitos financieros actuales (sin adornar).
+2. Si el % de ahorro es menor al 10%, señala en qué categoría debo recortar primero y por qué.
+3. Un plan de pago de deudas sugerido (indica si conviene método avalancha o bola de nieve según mis datos, y por qué).
+4. Un compromiso concreto y medible para las próximas 2 semanas (una sola acción, no una lista larga).
+5. Una frase de cierre motivacional pero realista, sin frases genéricas de autoayuda.
+
+Sé breve, concreto y usa los números reales que te di, no supongas otros.`;
+
+  document.getElementById('prompt-output').value = prompt;
+  document.getElementById('prompt-card').style.display = 'block';
+});
+
+document.getElementById('btn-copy-prompt').addEventListener('click', ()=>{
+  const ta = document.getElementById('prompt-output');
+  ta.select();
+  document.execCommand('copy');
+  const btn = document.getElementById('btn-copy-prompt');
+  const original = btn.textContent;
+  btn.textContent = '¡Copiado!';
+  setTimeout(()=>btn.textContent = original, 1500);
+});
+
+/* ---------- Datos / Firebase config ---------- */
+document.getElementById('btn-fb-connect').addEventListener('click', ()=>{
+  const cfg = {
+    apiKey: document.getElementById('fb-apiKey').value.trim(),
+    authDomain: document.getElementById('fb-authDomain').value.trim(),
+    projectId: document.getElementById('fb-projectId').value.trim(),
+    storageBucket: document.getElementById('fb-storageBucket').value.trim(),
+    messagingSenderId: document.getElementById('fb-messagingSenderId').value.trim(),
+    appId: document.getElementById('fb-appId').value.trim(),
+  };
+  if(!cfg.apiKey || !cfg.projectId){ alert('Completa al menos apiKey y projectId.'); return; }
+  connectFirebase(cfg, false);
+});
+
+document.getElementById('btn-export').addEventListener('click', ()=>{
+  const data = { movimientos, deudas, exportado: new Date().toISOString() };
+  const blob = new Blob([JSON.stringify(data,null,2)], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'finanzas_backup_' + todayISO() + '.json';
+  a.click();
+});
+
+/* ---------- Render maestro ---------- */
+function renderAll(){
+  renderHoy();
+  renderReporte();
+}
+
+/* ---------- Init ---------- */
+loadLocal();
+populateTipoSelect();
+populateFiltroTipo();
+renderTiposUI();
+renderAll();
+renderDeudas();
+tryLoadFirebaseConfig();
+</script>
+</body>
+</html>
