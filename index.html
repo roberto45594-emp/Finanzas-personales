@@ -181,6 +181,9 @@
   }
   .period-toggle button.active{background:var(--ink);color:var(--paper);border-color:var(--ink);}
 
+  .negsub{display:none;}
+  .negsub.active{display:block;}
+
   .debt-item{border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:10px;background:#fff;}
   .debt-item .top{display:flex;justify-content:space-between;font-weight:600;}
   .debt-item .meta{font-size:12px;color:var(--text-dim);margin-top:4px;}
@@ -244,6 +247,10 @@
           <select id="mov-cliente">
             <option value="">Sin cliente asignado</option>
           </select>
+          <label>Trabajo relacionado</label>
+          <select id="mov-trabajo">
+            <option value="">Sin trabajo relacionado</option>
+          </select>
           <label>Tipo(s) de trabajo</label>
           <div id="mov-trabajos-check" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
         </div>
@@ -288,6 +295,20 @@
         <button class="periodo-btn active" data-periodo="dia">Diario</button>
         <button class="periodo-btn" data-periodo="semana">Semanal</button>
         <button class="periodo-btn" data-periodo="mes">Mensual</button>
+        <button class="periodo-btn" data-periodo="personalizado">Rango</button>
+      </div>
+
+      <div class="card" id="rango-personalizado-card" style="padding:14px 16px;display:none;">
+        <div class="row">
+          <div>
+            <label style="margin-top:0;">Desde</label>
+            <input type="date" id="reporte-desde">
+          </div>
+          <div>
+            <label style="margin-top:0;">Hasta</label>
+            <input type="date" id="reporte-hasta">
+          </div>
+        </div>
       </div>
 
       <div class="card" style="padding:14px 16px;">
@@ -313,6 +334,11 @@
       <div class="card">
         <h2>Ingresos vs. gastos</h2>
         <canvas id="chart-reporte"></canvas>
+      </div>
+
+      <div class="card">
+        <h2>Detalle del periodo</h2>
+        <div id="reporte-lista"><p class="empty">Sin movimientos en este periodo.</p></div>
       </div>
 
       <div class="card" id="comparacion-card" style="display:none;">
@@ -351,49 +377,97 @@
         <div id="neg-por-trabajo"><p class="empty">Sin datos todavía.</p></div>
       </div>
 
-      <div class="card">
-        <h2>Tipos de trabajo</h2>
-        <p class="hint">Los trabajos que ofreces (aire acondicionado, eléctrico, plomería...). Se usan al registrar un ingreso de Negocio y en cada cliente.</p>
-        <div class="row">
-          <input type="text" id="nuevo-trabajo" placeholder="Ej. Boiler">
-          <button class="ghost" id="btn-add-trabajo" style="flex:0 0 auto;">Agregar</button>
-        </div>
-        <div id="trabajos-lista" style="margin-top:12px;"></div>
+      <div class="segmented" style="margin-bottom:14px;">
+        <button type="button" class="negsub-btn active" data-negsub="clientes">Clientes</button>
+        <button type="button" class="negsub-btn" data-negsub="visitas">Visitas y trabajos</button>
       </div>
 
-      <div class="card">
-        <h2 id="cliente-form-title">Agregar cliente</h2>
-        <label>Nombre</label>
-        <input type="text" id="cli-nombre">
-        <div class="row">
-          <div>
-            <label>Apellido</label>
-            <input type="text" id="cli-apellido">
+      <!-- SUBSECCIÓN CLIENTES -->
+      <div id="negsub-clientes" class="negsub active">
+        <div class="card">
+          <h2 id="cliente-form-title">Agregar cliente</h2>
+          <label>Nombre</label>
+          <input type="text" id="cli-nombre">
+          <div class="row">
+            <div>
+              <label>Apellido</label>
+              <input type="text" id="cli-apellido">
+            </div>
+            <div>
+              <label>Seudónimo</label>
+              <input type="text" id="cli-seudonimo">
+            </div>
           </div>
-          <div>
-            <label>Seudónimo</label>
-            <input type="text" id="cli-seudonimo">
-          </div>
+          <label>Dirección</label>
+          <input type="text" id="cli-direccion" placeholder="Calle, número, colonia...">
+          <label>Teléfono(s) — separados por coma si son varios</label>
+          <input type="text" id="cli-telefonos" placeholder="Ej. 6441234567, 6449876543">
+          <label>Tipo(s) de trabajo que le haces</label>
+          <div id="cli-trabajos-check" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
+          <label>Relacionado con (otros clientes)</label>
+          <div id="cli-relacionados-check" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
+          <label>Tipo de relación</label>
+          <input type="text" id="cli-tiporelacion" placeholder="Ej. Hermanos, recomendado por...">
+          <label>Comentarios</label>
+          <input type="text" id="cli-comentarios">
+          <button class="primary" id="btn-add-cliente">Guardar cliente</button>
+          <button class="ghost" id="btn-cancel-cliente" style="margin-top:8px;display:none;">Cancelar edición</button>
         </div>
-        <label>Dirección</label>
-        <input type="text" id="cli-direccion" placeholder="Calle, número, colonia...">
-        <label>Teléfono(s) — separados por coma si son varios</label>
-        <input type="text" id="cli-telefonos" placeholder="Ej. 6441234567, 6449876543">
-        <label>Tipo(s) de trabajo que le haces</label>
-        <div id="cli-trabajos-check" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
-        <label>Relacionado con (otros clientes)</label>
-        <div id="cli-relacionados-check" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
-        <label>Tipo de relación</label>
-        <input type="text" id="cli-tiporelacion" placeholder="Ej. Hermanos, recomendado por...">
-        <label>Comentarios</label>
-        <input type="text" id="cli-comentarios">
-        <button class="primary" id="btn-add-cliente">Guardar cliente</button>
-        <button class="ghost" id="btn-cancel-cliente" style="margin-top:8px;display:none;">Cancelar edición</button>
+
+        <div class="card">
+          <h2>Clientes</h2>
+          <div id="clientes-lista"><p class="empty">Aún no registras clientes.</p></div>
+        </div>
       </div>
 
-      <div class="card">
-        <h2>Clientes</h2>
-        <div id="clientes-lista"><p class="empty">Aún no registras clientes.</p></div>
+      <!-- SUBSECCIÓN VISITAS Y TRABAJOS -->
+      <div id="negsub-visitas" class="negsub">
+        <div class="card">
+          <h2>Tipos de trabajo</h2>
+          <p class="hint">Los trabajos que ofreces (aire acondicionado, eléctrico, plomería...). Se usan aquí, en cada cliente, y al registrar un ingreso de Negocio.</p>
+          <div class="row">
+            <input type="text" id="nuevo-trabajo" placeholder="Ej. Boiler">
+            <button class="ghost" id="btn-add-trabajo" style="flex:0 0 auto;">Agregar</button>
+          </div>
+          <div id="trabajos-lista" style="margin-top:12px;"></div>
+        </div>
+
+        <div class="card">
+          <h2 id="trabajo-form-title">Registrar visita / trabajo</h2>
+          <label>Cliente</label>
+          <select id="trab-cliente"><option value="">Selecciona un cliente</option></select>
+          <div class="row">
+            <div>
+              <label>Fecha</label>
+              <input type="date" id="trab-fecha">
+            </div>
+          </div>
+          <label>Tipo(s) de trabajo</label>
+          <div id="trab-tipos-check" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
+          <label>Síntomas del cliente</label>
+          <input type="text" id="trab-sintomas" placeholder="Lo que el cliente dice que falla o necesita">
+          <label>Diagnóstico técnico</label>
+          <input type="text" id="trab-diagnostico">
+          <label>Trabajo realizado</label>
+          <input type="text" id="trab-realizado">
+          <label>Causa raíz</label>
+          <input type="text" id="trab-causa">
+          <label>Comentarios</label>
+          <input type="text" id="trab-comentarios">
+          <label>Pendientes</label>
+          <input type="text" id="trab-pendientes">
+          <label>Fotos (enlace opcional — Google Fotos o Drive)</label>
+          <input type="text" id="trab-fotos" placeholder="Pega aquí el enlace del álbum o foto compartida">
+          <button class="primary" id="btn-add-trabajo-visita">Guardar visita</button>
+          <button class="ghost" id="btn-cancel-trabajo" style="margin-top:8px;display:none;">Cancelar edición</button>
+        </div>
+
+        <div class="card">
+          <h2>Historial de visitas</h2>
+          <label style="margin-top:0;">Filtrar por cliente</label>
+          <select id="filtro-trab-cliente"><option value="todos">Todos los clientes</option></select>
+          <div id="trabajos-visitas-lista" style="margin-top:12px;"><p class="empty">Sin visitas registradas.</p></div>
+        </div>
       </div>
     </section>
 
@@ -511,11 +585,13 @@ let deudas = [];
 let tiposConfig = [];
 let clientes = [];
 let tiposTrabajo = [];
-let unsubMov = null, unsubDeu = null, unsubTipos = null, unsubClientes = null, unsubTiposTrabajo = null;
+let visitas = [];
+let unsubMov = null, unsubDeu = null, unsubTipos = null, unsubClientes = null, unsubTiposTrabajo = null, unsubVisitas = null;
 let metodoActual = 'avalancha';
 let periodoActual = 'dia';
 let periodoNegActual = 'semana';
 let editandoClienteId = null;
+let editandoVisitaId = null;
 
 const DEFAULT_TIPOS = ['General','Comida','Gasolina','Negocio','Escuela RE','Escuela AN','Escuela HV','Escuela SC'];
 const DEFAULT_TRABAJOS = ['Aire acondicionado','Eléctrico','Plomería','Otro'];
@@ -526,6 +602,7 @@ const LS_FB = 'finanzas_fb_config_v1';
 const LS_TIPOS = 'finanzas_tipos_v1';
 const LS_CLIENTES = 'finanzas_clientes_v1';
 const LS_TRABAJOS = 'finanzas_trabajos_v1';
+const LS_VISITAS = 'finanzas_visitas_v1';
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 function money(n){ return '$' + (Math.round((n||0)*100)/100).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
@@ -643,6 +720,7 @@ function listenFirestore(){
   if(unsubTipos) unsubTipos();
   if(unsubClientes) unsubClientes();
   if(unsubTiposTrabajo) unsubTiposTrabajo();
+  if(unsubVisitas) unsubVisitas();
   let confirmado = false;
   const marcarConectado = ()=>{
     if(confirmado) return;
@@ -689,6 +767,11 @@ function listenFirestore(){
     renderTrabajosUI();
     populateTrabajosChecks();
   }, mostrarErrorFirebase);
+  unsubVisitas = db.collection('visitas').orderBy('fecha','desc').onSnapshot(snap=>{
+    visitas = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    renderVisitasLista();
+    populateMovTrabajoSelect();
+  }, mostrarErrorFirebase);
 }
 
 function loadLocal(){
@@ -699,12 +782,14 @@ function loadLocal(){
   clientes = JSON.parse(localStorage.getItem(LS_CLIENTES) || '[]');
   const savedTrabajos = JSON.parse(localStorage.getItem(LS_TRABAJOS) || 'null');
   tiposTrabajo = (savedTrabajos && savedTrabajos.length) ? savedTrabajos : DEFAULT_TRABAJOS.slice();
+  visitas = JSON.parse(localStorage.getItem(LS_VISITAS) || '[]');
 }
 function saveLocalMov(){ localStorage.setItem(LS_MOV, JSON.stringify(movimientos)); }
 function saveLocalDeu(){ localStorage.setItem(LS_DEU, JSON.stringify(deudas)); }
 function saveLocalTipos(){ localStorage.setItem(LS_TIPOS, JSON.stringify(tiposConfig)); }
 function saveLocalClientes(){ localStorage.setItem(LS_CLIENTES, JSON.stringify(clientes)); }
 function saveLocalTrabajos(){ localStorage.setItem(LS_TRABAJOS, JSON.stringify(tiposTrabajo)); }
+function saveLocalVisitas(){ localStorage.setItem(LS_VISITAS, JSON.stringify(visitas)); }
 
 /* ---------- CRUD movimientos ---------- */
 async function addMovimiento(m){
@@ -918,6 +1003,61 @@ async function deleteCliente(id){
   }
 }
 
+/* ---------- CRUD visitas / trabajos ---------- */
+function nextVisitaIdNum(){
+  if(visitas.length === 0) return 1;
+  return Math.max(...visitas.map(v=>v.idNum||0)) + 1;
+}
+async function addVisita(v){
+  if(mode === 'firebase'){
+    try{
+      await db.collection('visitas').add(v);
+      logEvent('Visita guardada: #' + v.idNum, 'ok');
+    }catch(e){
+      logEvent('ERROR al guardar visita: ' + e.message, 'error');
+      alert('No se pudo guardar la visita: ' + e.message);
+    }
+  } else {
+    visitas.unshift({id:uid(), ...v});
+    saveLocalVisitas();
+    renderVisitasLista();
+    populateMovTrabajoSelect();
+  }
+}
+async function updateVisita(id, datos){
+  if(mode === 'firebase'){
+    try{
+      await db.collection('visitas').doc(id).update(datos);
+      logEvent('Visita actualizada.', 'ok');
+    }catch(e){
+      logEvent('ERROR al actualizar visita: ' + e.message, 'error');
+      alert('No se pudo actualizar la visita: ' + e.message);
+    }
+  } else {
+    const idx = visitas.findIndex(x=>x.id===id);
+    if(idx !== -1){ visitas[idx] = { ...visitas[idx], ...datos }; saveLocalVisitas(); }
+    renderVisitasLista();
+    populateMovTrabajoSelect();
+  }
+}
+async function deleteVisita(id){
+  if(!confirm('¿Borrar esta visita?')) return;
+  if(mode === 'firebase'){
+    try{
+      await db.collection('visitas').doc(id).delete();
+      logEvent('Visita eliminada.', 'ok');
+    }catch(e){
+      logEvent('ERROR al eliminar visita: ' + e.message, 'error');
+      alert('No se pudo eliminar la visita: ' + e.message);
+    }
+  } else {
+    visitas = visitas.filter(x=>x.id!==id);
+    saveLocalVisitas();
+    renderVisitasLista();
+    populateMovTrabajoSelect();
+  }
+}
+
 /* ---------- Tabs ---------- */
 document.querySelectorAll('.tab-btn').forEach(btn=>{
   btn.addEventListener('click', ()=>{
@@ -927,6 +1067,15 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     document.getElementById('view-'+btn.dataset.view).classList.add('active');
     if(btn.dataset.view === 'reportes') renderReporte();
     if(btn.dataset.view === 'negocio') renderNegocio();
+  });
+});
+
+document.querySelectorAll('.negsub-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.negsub-btn').forEach(b=>b.classList.remove('active'));
+    document.querySelectorAll('.negsub').forEach(v=>v.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('negsub-'+btn.dataset.negsub).classList.add('active');
   });
 });
 
@@ -961,9 +1110,11 @@ document.getElementById('btn-add-mov').addEventListener('click', async ()=>{
   const datos = { tipo: tipoActual, categoria, tipoCat, monto, descripcion: desc, fecha };
   if(tipoCat === 'Negocio'){
     datos.clienteId = document.getElementById('mov-cliente').value || null;
+    datos.trabajoId = document.getElementById('mov-trabajo').value || null;
     datos.trabajosTipo = Array.from(document.querySelectorAll('#mov-trabajos-check input:checked')).map(i=>i.value);
   } else {
     datos.clienteId = null;
+    datos.trabajoId = null;
     datos.trabajosTipo = [];
   }
   if(editandoId){
@@ -993,6 +1144,8 @@ function iniciarEdicion(m){
   toggleNegocioFields();
   populateClienteSelect();
   document.getElementById('mov-cliente').value = m.clienteId || '';
+  populateMovTrabajoSelect();
+  document.getElementById('mov-trabajo').value = m.trabajoId || '';
   document.querySelectorAll('#mov-trabajos-check input').forEach(i=>{ i.checked = (m.trabajosTipo||[]).includes(i.value); });
   document.getElementById('mov-monto').value = m.monto;
   document.getElementById('mov-fecha').value = m.fecha;
@@ -1010,6 +1163,7 @@ function cancelarEdicion(){
   document.getElementById('mov-desc').value = '';
   document.getElementById('mov-fecha').value = todayISO();
   document.getElementById('mov-cliente').value = '';
+  populateMovTrabajoSelect();
   document.querySelectorAll('#mov-trabajos-check input').forEach(i=>i.checked = false);
 }
 
@@ -1040,15 +1194,41 @@ function toggleNegocioFields(){
 document.getElementById('mov-tipocat').addEventListener('change', toggleNegocioFields);
 
 function populateClienteSelect(){
+  const opcionesCliente = clientes.map(c=>`<option value="${c.id}">#${c.idNum} ${escapeHtml(c.nombre)} ${escapeHtml(c.apellido||'')}${c.seudonimo ? ' ('+escapeHtml(c.seudonimo)+')' : ''}</option>`).join('');
+
   const sel = document.getElementById('mov-cliente');
   const previo = sel.value;
-  sel.innerHTML = '<option value="">Sin cliente asignado</option>' +
-    clientes.map(c=>`<option value="${c.id}">#${c.idNum} ${escapeHtml(c.nombre)} ${escapeHtml(c.apellido||'')}${c.seudonimo ? ' ('+escapeHtml(c.seudonimo)+')' : ''}</option>`).join('');
+  sel.innerHTML = '<option value="">Sin cliente asignado</option>' + opcionesCliente;
   sel.value = clientes.some(c=>c.id===previo) ? previo : '';
+  populateMovTrabajoSelect();
+
+  const selTrab = document.getElementById('trab-cliente');
+  const previoTrab = selTrab.value;
+  selTrab.innerHTML = '<option value="">Selecciona un cliente</option>' + opcionesCliente;
+  selTrab.value = clientes.some(c=>c.id===previoTrab) ? previoTrab : '';
+
+  const selFiltro = document.getElementById('filtro-trab-cliente');
+  const previoFiltro = selFiltro.value || 'todos';
+  selFiltro.innerHTML = '<option value="todos">Todos los clientes</option>' + opcionesCliente;
+  selFiltro.value = (clientes.some(c=>c.id===previoFiltro) || previoFiltro === 'todos') ? previoFiltro : 'todos';
 }
 
+function populateMovTrabajoSelect(){
+  const sel = document.getElementById('mov-trabajo');
+  if(!sel) return;
+  const previo = sel.value;
+  const clienteId = document.getElementById('mov-cliente').value;
+  const disponibles = clienteId ? visitas.filter(v=>v.clienteId === clienteId) : visitas.slice();
+  const ordenadas = [...disponibles].sort((a,b)=>(b.idNum||0)-(a.idNum||0));
+  sel.innerHTML = '<option value="">Sin trabajo relacionado</option>' +
+    ordenadas.map(v=>`<option value="${v.id}">#${v.idNum} — ${v.fecha}${v.tiposTrabajo && v.tiposTrabajo.length ? ' — '+v.tiposTrabajo.join(', ') : ''}</option>`).join('');
+  sel.value = ordenadas.some(v=>v.id===previo) ? previo : '';
+}
+document.getElementById('mov-cliente').addEventListener('change', populateMovTrabajoSelect);
+document.getElementById('filtro-trab-cliente').addEventListener('change', renderVisitasLista);
+
 function populateTrabajosChecks(){
-  ['mov-trabajos-check','cli-trabajos-check'].forEach(contId=>{
+  ['mov-trabajos-check','cli-trabajos-check','trab-tipos-check'].forEach(contId=>{
     const el = document.getElementById(contId);
     const marcados = Array.from(el.querySelectorAll('input:checked')).map(i=>i.value);
     el.innerHTML = tiposTrabajo.map(t=>`
@@ -1200,6 +1380,102 @@ function renderClientesLista(){
   el.querySelectorAll('.del-cliente').forEach(d=>d.addEventListener('click', ()=>deleteCliente(d.dataset.id)));
 }
 
+/* ---------- Negocio: visitas / trabajos ---------- */
+document.getElementById('trab-fecha').value = todayISO();
+
+document.getElementById('btn-add-trabajo-visita').addEventListener('click', async ()=>{
+  const clienteId = document.getElementById('trab-cliente').value;
+  if(!clienteId){ alert('Selecciona un cliente.'); return; }
+  const datos = {
+    clienteId,
+    fecha: document.getElementById('trab-fecha').value || todayISO(),
+    tiposTrabajo: Array.from(document.querySelectorAll('#trab-tipos-check input:checked')).map(i=>i.value),
+    sintomas: document.getElementById('trab-sintomas').value.trim(),
+    diagnostico: document.getElementById('trab-diagnostico').value.trim(),
+    trabajoRealizado: document.getElementById('trab-realizado').value.trim(),
+    causaRaiz: document.getElementById('trab-causa').value.trim(),
+    comentarios: document.getElementById('trab-comentarios').value.trim(),
+    pendientes: document.getElementById('trab-pendientes').value.trim(),
+    fotosUrl: document.getElementById('trab-fotos').value.trim(),
+  };
+  if(editandoVisitaId){
+    await updateVisita(editandoVisitaId, datos);
+  } else {
+    await addVisita({ ...datos, idNum: nextVisitaIdNum() });
+  }
+  cancelarEdicionVisita();
+});
+
+document.getElementById('btn-cancel-trabajo').addEventListener('click', cancelarEdicionVisita);
+
+function cancelarEdicionVisita(){
+  editandoVisitaId = null;
+  document.getElementById('trabajo-form-title').textContent = 'Registrar visita / trabajo';
+  document.getElementById('btn-add-trabajo-visita').textContent = 'Guardar visita';
+  document.getElementById('btn-cancel-trabajo').style.display = 'none';
+  document.getElementById('trab-cliente').value = '';
+  document.getElementById('trab-fecha').value = todayISO();
+  ['trab-sintomas','trab-diagnostico','trab-realizado','trab-causa','trab-comentarios','trab-pendientes','trab-fotos'].forEach(id=>document.getElementById(id).value = '');
+  document.querySelectorAll('#trab-tipos-check input').forEach(i=>i.checked=false);
+}
+
+function iniciarEdicionVisita(v){
+  editandoVisitaId = v.id;
+  document.getElementById('trabajo-form-title').textContent = 'Editar visita #' + v.idNum;
+  document.getElementById('btn-add-trabajo-visita').textContent = 'Guardar cambios';
+  document.getElementById('btn-cancel-trabajo').style.display = 'block';
+  document.getElementById('trab-cliente').value = v.clienteId || '';
+  document.getElementById('trab-fecha').value = v.fecha || todayISO();
+  document.getElementById('trab-sintomas').value = v.sintomas || '';
+  document.getElementById('trab-diagnostico').value = v.diagnostico || '';
+  document.getElementById('trab-realizado').value = v.trabajoRealizado || '';
+  document.getElementById('trab-causa').value = v.causaRaiz || '';
+  document.getElementById('trab-comentarios').value = v.comentarios || '';
+  document.getElementById('trab-pendientes').value = v.pendientes || '';
+  document.getElementById('trab-fotos').value = v.fotosUrl || '';
+  populateTrabajosChecks();
+  document.querySelectorAll('#trab-tipos-check input').forEach(i=>{ i.checked = (v.tiposTrabajo||[]).includes(i.value); });
+  document.getElementById('trabajo-form-title').scrollIntoView({behavior:'smooth'});
+}
+
+function renderVisitasLista(){
+  const filtro = document.getElementById('filtro-trab-cliente').value || 'todos';
+  let lista = [...visitas];
+  if(filtro !== 'todos'){ lista = lista.filter(v=>v.clienteId === filtro); }
+  lista.sort((a,b)=>(b.idNum||0)-(a.idNum||0));
+  const el = document.getElementById('trabajos-visitas-lista');
+  if(lista.length === 0){ el.innerHTML = '<p class="empty">Sin visitas registradas.</p>'; return; }
+  el.innerHTML = lista.map(v=>{
+    const c = clientes.find(x=>x.id===v.clienteId);
+    const nombreCliente = c ? ('#'+c.idNum+' '+c.nombre+' '+(c.apellido||'')) : 'Cliente no encontrado';
+    return `
+    <div class="debt-item">
+      <div class="top">
+        <span>#${v.idNum} · ${v.fecha} · ${escapeHtml(nombreCliente)}</span>
+        <span>
+          <span class="del edit-visita" data-id="${v.id}" style="color:var(--ink);">Editar</span>
+          <span class="del del-visita" data-id="${v.id}">Borrar</span>
+        </span>
+      </div>
+      <div class="meta">
+        ${v.tiposTrabajo && v.tiposTrabajo.length ? '🔧 ' + v.tiposTrabajo.map(escapeHtml).join(', ') + '<br>' : ''}
+        ${v.sintomas ? '<strong>Síntomas:</strong> ' + escapeHtml(v.sintomas) + '<br>' : ''}
+        ${v.diagnostico ? '<strong>Diagnóstico:</strong> ' + escapeHtml(v.diagnostico) + '<br>' : ''}
+        ${v.trabajoRealizado ? '<strong>Trabajo realizado:</strong> ' + escapeHtml(v.trabajoRealizado) + '<br>' : ''}
+        ${v.causaRaiz ? '<strong>Causa raíz:</strong> ' + escapeHtml(v.causaRaiz) + '<br>' : ''}
+        ${v.pendientes ? '<strong>Pendientes:</strong> ' + escapeHtml(v.pendientes) + '<br>' : ''}
+        ${v.comentarios ? '<strong>Comentarios:</strong> ' + escapeHtml(v.comentarios) + '<br>' : ''}
+        ${v.fotosUrl ? '📷 <a href="'+escapeHtml(v.fotosUrl)+'" target="_blank" rel="noopener" style="color:var(--green-2);">Ver fotos</a>' : ''}
+      </div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.edit-visita').forEach(d=>d.addEventListener('click', ()=>{
+    const v = visitas.find(x=>x.id===d.dataset.id);
+    if(v) iniciarEdicionVisita(v);
+  }));
+  el.querySelectorAll('.del-visita').forEach(d=>d.addEventListener('click', ()=>deleteVisita(d.dataset.id)));
+}
+
 /* ---------- Negocio: métricas ---------- */
 document.querySelectorAll('.periodo-neg-btn').forEach(btn=>{
   btn.addEventListener('click', ()=>{
@@ -1292,9 +1568,12 @@ document.querySelectorAll('.periodo-btn').forEach(btn=>{
     document.querySelectorAll('.periodo-btn').forEach(b=>b.classList.remove('active'));
     btn.classList.add('active');
     periodoActual = btn.dataset.periodo;
+    document.getElementById('rango-personalizado-card').style.display = (periodoActual === 'personalizado') ? 'block' : 'none';
     renderReporte();
   });
 });
+document.getElementById('reporte-desde').addEventListener('change', renderReporte);
+document.getElementById('reporte-hasta').addEventListener('change', renderReporte);
 
 function rangoFechas(periodo){
   const hoy = new Date();
@@ -1305,6 +1584,10 @@ function rangoFechas(periodo){
     start.setDate(hoy.getDate() - 6);
   } else if(periodo === 'mes'){
     start = new Date(hoy.getFullYear(), hoy.getMonth(), 1);
+  } else if(periodo === 'personalizado'){
+    const desde = document.getElementById('reporte-desde').value;
+    const hasta = document.getElementById('reporte-hasta').value;
+    return { start: desde || todayISO(), end: hasta || todayISO() };
   }
   return { start: start.toISOString().slice(0,10), end: hoy.toISOString().slice(0,10) };
 }
@@ -1373,6 +1656,8 @@ function renderReporte(){
     compCard.style.display = 'none';
   }
 
+  renderListaReporte(enRango);
+
   // Chart
   const ctx = document.getElementById('chart-reporte').getContext('2d');
   if(chartInstance) chartInstance.destroy();
@@ -1391,6 +1676,20 @@ function renderReporte(){
       scales:{ y:{ beginAtZero:true } }
     }
   });
+}
+
+function renderListaReporte(lista){
+  const el = document.getElementById('reporte-lista');
+  if(lista.length === 0){ el.innerHTML = '<p class="empty">Sin movimientos en este periodo.</p>'; return; }
+  const ordenada = [...lista].sort((a,b)=> b.fecha.localeCompare(a.fecha) || (b.timestamp||0)-(a.timestamp||0));
+  el.innerHTML = ordenada.map(m=>`
+    <div class="mov-item">
+      <div>
+        <div class="desc">${escapeHtml(m.descripcion)}</div>
+        <div class="cat ${m.categoria === 'hormiga' ? 'hormiga' : ''}">${m.fecha} · ${m.categoria} · ${escapeHtml(m.tipoCat || 'General')}</div>
+      </div>
+      <span class="amt ${m.tipo}">${m.tipo === 'ingreso' ? '+' : '-'}${money(m.monto)}</span>
+    </div>`).join('');
 }
 
 /* ---------- Deudas ---------- */
@@ -1582,6 +1881,8 @@ function renderAll(){
 
 /* ---------- Init ---------- */
 loadLocal();
+document.getElementById('reporte-desde').value = todayISO();
+document.getElementById('reporte-hasta').value = todayISO();
 populateTipoSelect();
 populateFiltroTipo();
 renderTiposUI();
@@ -1592,6 +1893,7 @@ populateTrabajosChecks();
 populateClienteSelect();
 populateRelacionadosCheck();
 renderClientesLista();
+renderVisitasLista();
 renderNegocio();
 renderLog();
 logEvent('App iniciada.', 'info');
