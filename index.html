@@ -215,6 +215,7 @@
   <nav class="tabs">
     <button class="tab-btn active" data-view="registro">Registro</button>
     <button class="tab-btn" data-view="reportes">Reportes</button>
+    <button class="tab-btn" data-view="negocio">Negocio</button>
     <button class="tab-btn" data-view="deudas">Deudas</button>
     <button class="tab-btn" data-view="diagnostico">Diagnóstico</button>
     <button class="tab-btn" data-view="datos">Datos</button>
@@ -237,6 +238,16 @@
         </select>
         <label>Tipo</label>
         <select id="mov-tipocat"></select>
+
+        <div id="negocio-fields" style="display:none;border-top:1px dashed var(--line);padding-top:8px;margin-top:8px;">
+          <label style="margin-top:0;">Cliente</label>
+          <select id="mov-cliente">
+            <option value="">Sin cliente asignado</option>
+          </select>
+          <label>Tipo(s) de trabajo</label>
+          <div id="mov-trabajos-check" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
+        </div>
+
         <div class="row">
           <div>
             <label>Monto (MXN)</label>
@@ -311,6 +322,78 @@
           <div class="stat"><div class="label">Ahorro semana anterior</div><div class="value" id="comp-ahorro-previa">$0</div></div>
         </div>
         <p class="hint" id="comp-texto"></p>
+      </div>
+    </section>
+
+    <!-- NEGOCIO -->
+    <section id="view-negocio" class="view">
+      <div class="card">
+        <h2>Resumen del negocio</h2>
+        <div class="period-toggle">
+          <button class="periodo-neg-btn active" data-periodo="semana">Semana</button>
+          <button class="periodo-neg-btn" data-periodo="mes">Mes</button>
+          <button class="periodo-neg-btn" data-periodo="todo">Todo</button>
+        </div>
+        <div class="stat-grid">
+          <div class="stat"><div class="label">Ingresos</div><div class="value pos" id="neg-ingresos">$0</div></div>
+          <div class="stat"><div class="label">Gastos</div><div class="value neg" id="neg-gastos">$0</div></div>
+          <div class="stat" style="grid-column:1 / -1;"><div class="label">Neto del negocio</div><div class="value" id="neg-neto">$0</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Ingresos por cliente</h2>
+        <div id="neg-por-cliente"><p class="empty">Sin datos todavía.</p></div>
+      </div>
+
+      <div class="card">
+        <h2>Ingresos por tipo de trabajo</h2>
+        <div id="neg-por-trabajo"><p class="empty">Sin datos todavía.</p></div>
+      </div>
+
+      <div class="card">
+        <h2>Tipos de trabajo</h2>
+        <p class="hint">Los trabajos que ofreces (aire acondicionado, eléctrico, plomería...). Se usan al registrar un ingreso de Negocio y en cada cliente.</p>
+        <div class="row">
+          <input type="text" id="nuevo-trabajo" placeholder="Ej. Boiler">
+          <button class="ghost" id="btn-add-trabajo" style="flex:0 0 auto;">Agregar</button>
+        </div>
+        <div id="trabajos-lista" style="margin-top:12px;"></div>
+      </div>
+
+      <div class="card">
+        <h2 id="cliente-form-title">Agregar cliente</h2>
+        <label>Nombre</label>
+        <input type="text" id="cli-nombre">
+        <div class="row">
+          <div>
+            <label>Apellido</label>
+            <input type="text" id="cli-apellido">
+          </div>
+          <div>
+            <label>Seudónimo</label>
+            <input type="text" id="cli-seudonimo">
+          </div>
+        </div>
+        <label>Dirección</label>
+        <input type="text" id="cli-direccion" placeholder="Calle, número, colonia...">
+        <label>Teléfono(s) — separados por coma si son varios</label>
+        <input type="text" id="cli-telefonos" placeholder="Ej. 6441234567, 6449876543">
+        <label>Tipo(s) de trabajo que le haces</label>
+        <div id="cli-trabajos-check" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
+        <label>Relacionado con (otros clientes)</label>
+        <div id="cli-relacionados-check" style="display:flex;flex-wrap:wrap;gap:6px;margin-top:4px;"></div>
+        <label>Tipo de relación</label>
+        <input type="text" id="cli-tiporelacion" placeholder="Ej. Hermanos, recomendado por...">
+        <label>Comentarios</label>
+        <input type="text" id="cli-comentarios">
+        <button class="primary" id="btn-add-cliente">Guardar cliente</button>
+        <button class="ghost" id="btn-cancel-cliente" style="margin-top:8px;display:none;">Cancelar edición</button>
+      </div>
+
+      <div class="card">
+        <h2>Clientes</h2>
+        <div id="clientes-lista"><p class="empty">Aún no registras clientes.</p></div>
       </div>
     </section>
 
@@ -426,16 +509,23 @@ let mode = 'local'; // 'local' | 'firebase'
 let movimientos = [];
 let deudas = [];
 let tiposConfig = [];
-let unsubMov = null, unsubDeu = null, unsubTipos = null;
+let clientes = [];
+let tiposTrabajo = [];
+let unsubMov = null, unsubDeu = null, unsubTipos = null, unsubClientes = null, unsubTiposTrabajo = null;
 let metodoActual = 'avalancha';
 let periodoActual = 'dia';
+let periodoNegActual = 'semana';
+let editandoClienteId = null;
 
 const DEFAULT_TIPOS = ['General','Comida','Gasolina','Negocio','Escuela RE','Escuela AN','Escuela HV','Escuela SC'];
+const DEFAULT_TRABAJOS = ['Aire acondicionado','Eléctrico','Plomería','Otro'];
 
 const LS_MOV = 'finanzas_movimientos_v1';
 const LS_DEU = 'finanzas_deudas_v1';
 const LS_FB = 'finanzas_fb_config_v1';
 const LS_TIPOS = 'finanzas_tipos_v1';
+const LS_CLIENTES = 'finanzas_clientes_v1';
+const LS_TRABAJOS = 'finanzas_trabajos_v1';
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 function money(n){ return '$' + (Math.round((n||0)*100)/100).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
@@ -551,6 +641,8 @@ function listenFirestore(){
   if(unsubMov) unsubMov();
   if(unsubDeu) unsubDeu();
   if(unsubTipos) unsubTipos();
+  if(unsubClientes) unsubClientes();
+  if(unsubTiposTrabajo) unsubTiposTrabajo();
   let confirmado = false;
   const marcarConectado = ()=>{
     if(confirmado) return;
@@ -563,6 +655,7 @@ function listenFirestore(){
     movimientos = snap.docs.map(d=>({id:d.id, ...d.data()}));
     logEvent('Sincronización recibida: ' + movimientos.length + ' movimiento(s) en total.', 'info');
     renderAll();
+    renderNegocio();
   }, mostrarErrorFirebase);
   unsubDeu = db.collection('deudas').onSnapshot(snap=>{
     deudas = snap.docs.map(d=>({id:d.id, ...d.data()}));
@@ -579,6 +672,23 @@ function listenFirestore(){
     populateTipoSelect();
     populateFiltroTipo();
   }, mostrarErrorFirebase);
+  unsubClientes = db.collection('clientes').onSnapshot(snap=>{
+    clientes = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    renderClientesLista();
+    populateClienteSelect();
+    populateRelacionadosCheck();
+    renderNegocio();
+  }, mostrarErrorFirebase);
+  unsubTiposTrabajo = db.collection('config').doc('trabajos').onSnapshot(doc=>{
+    if(doc.exists && Array.isArray(doc.data().list) && doc.data().list.length){
+      tiposTrabajo = doc.data().list;
+    } else {
+      tiposTrabajo = DEFAULT_TRABAJOS.slice();
+      db.collection('config').doc('trabajos').set({list:tiposTrabajo}).catch(mostrarErrorFirebase);
+    }
+    renderTrabajosUI();
+    populateTrabajosChecks();
+  }, mostrarErrorFirebase);
 }
 
 function loadLocal(){
@@ -586,10 +696,15 @@ function loadLocal(){
   deudas = JSON.parse(localStorage.getItem(LS_DEU) || '[]');
   const savedTipos = JSON.parse(localStorage.getItem(LS_TIPOS) || 'null');
   tiposConfig = (savedTipos && savedTipos.length) ? savedTipos : DEFAULT_TIPOS.slice();
+  clientes = JSON.parse(localStorage.getItem(LS_CLIENTES) || '[]');
+  const savedTrabajos = JSON.parse(localStorage.getItem(LS_TRABAJOS) || 'null');
+  tiposTrabajo = (savedTrabajos && savedTrabajos.length) ? savedTrabajos : DEFAULT_TRABAJOS.slice();
 }
 function saveLocalMov(){ localStorage.setItem(LS_MOV, JSON.stringify(movimientos)); }
 function saveLocalDeu(){ localStorage.setItem(LS_DEU, JSON.stringify(deudas)); }
 function saveLocalTipos(){ localStorage.setItem(LS_TIPOS, JSON.stringify(tiposConfig)); }
+function saveLocalClientes(){ localStorage.setItem(LS_CLIENTES, JSON.stringify(clientes)); }
+function saveLocalTrabajos(){ localStorage.setItem(LS_TRABAJOS, JSON.stringify(tiposTrabajo)); }
 
 /* ---------- CRUD movimientos ---------- */
 async function addMovimiento(m){
@@ -710,6 +825,99 @@ async function deleteTipo(nombre){
   }
 }
 
+/* ---------- CRUD tipos de trabajo ---------- */
+async function addTipoTrabajo(nombre){
+  if(tiposTrabajo.includes(nombre)) return;
+  tiposTrabajo.push(nombre);
+  if(mode === 'firebase'){
+    try{
+      await db.collection('config').doc('trabajos').set({list:tiposTrabajo});
+      logEvent('Tipo de trabajo agregado: ' + nombre, 'ok');
+    }catch(e){
+      logEvent('ERROR al guardar tipo de trabajo: ' + e.message, 'error');
+      alert('No se pudo guardar: ' + e.message);
+    }
+  } else {
+    saveLocalTrabajos();
+    renderTrabajosUI();
+    populateTrabajosChecks();
+  }
+}
+async function deleteTipoTrabajo(nombre){
+  tiposTrabajo = tiposTrabajo.filter(t=>t!==nombre);
+  if(mode === 'firebase'){
+    try{
+      await db.collection('config').doc('trabajos').set({list:tiposTrabajo});
+      logEvent('Tipo de trabajo eliminado: ' + nombre, 'ok');
+    }catch(e){
+      logEvent('ERROR al eliminar tipo de trabajo: ' + e.message, 'error');
+      alert('No se pudo eliminar: ' + e.message);
+    }
+  } else {
+    saveLocalTrabajos();
+    renderTrabajosUI();
+    populateTrabajosChecks();
+  }
+}
+
+/* ---------- CRUD clientes ---------- */
+function nextClienteIdNum(){
+  if(clientes.length === 0) return 1;
+  return Math.max(...clientes.map(c=>c.idNum||0)) + 1;
+}
+async function addCliente(c){
+  if(mode === 'firebase'){
+    try{
+      await db.collection('clientes').add(c);
+      logEvent('Cliente guardado: ' + c.nombre + ' ' + c.apellido, 'ok');
+    }catch(e){
+      logEvent('ERROR al guardar cliente: ' + e.message, 'error');
+      alert('No se pudo guardar el cliente: ' + e.message);
+    }
+  } else {
+    clientes.unshift({id:uid(), ...c});
+    saveLocalClientes();
+    renderClientesLista();
+    populateClienteSelect();
+    renderNegocio();
+  }
+}
+async function updateCliente(id, datos){
+  if(mode === 'firebase'){
+    try{
+      await db.collection('clientes').doc(id).update(datos);
+      logEvent('Cliente actualizado: ' + datos.nombre, 'ok');
+    }catch(e){
+      logEvent('ERROR al actualizar cliente: ' + e.message, 'error');
+      alert('No se pudo actualizar el cliente: ' + e.message);
+    }
+  } else {
+    const idx = clientes.findIndex(x=>x.id===id);
+    if(idx !== -1){ clientes[idx] = { ...clientes[idx], ...datos }; saveLocalClientes(); }
+    renderClientesLista();
+    populateClienteSelect();
+    renderNegocio();
+  }
+}
+async function deleteCliente(id){
+  if(!confirm('¿Borrar este cliente? (los movimientos ya registrados con él no se borran, solo perderán la referencia)')) return;
+  if(mode === 'firebase'){
+    try{
+      await db.collection('clientes').doc(id).delete();
+      logEvent('Cliente eliminado.', 'ok');
+    }catch(e){
+      logEvent('ERROR al eliminar cliente: ' + e.message, 'error');
+      alert('No se pudo eliminar el cliente: ' + e.message);
+    }
+  } else {
+    clientes = clientes.filter(x=>x.id!==id);
+    saveLocalClientes();
+    renderClientesLista();
+    populateClienteSelect();
+    renderNegocio();
+  }
+}
+
 /* ---------- Tabs ---------- */
 document.querySelectorAll('.tab-btn').forEach(btn=>{
   btn.addEventListener('click', ()=>{
@@ -718,6 +926,7 @@ document.querySelectorAll('.tab-btn').forEach(btn=>{
     btn.classList.add('active');
     document.getElementById('view-'+btn.dataset.view).classList.add('active');
     if(btn.dataset.view === 'reportes') renderReporte();
+    if(btn.dataset.view === 'negocio') renderNegocio();
   });
 });
 
@@ -750,6 +959,13 @@ document.getElementById('btn-add-mov').addEventListener('click', async ()=>{
   const desc = document.getElementById('mov-desc').value.trim() || (tipoActual === 'ingreso' ? 'Ingreso' : 'Gasto');
   if(!monto || monto <= 0){ alert('Ingresa un monto válido.'); return; }
   const datos = { tipo: tipoActual, categoria, tipoCat, monto, descripcion: desc, fecha };
+  if(tipoCat === 'Negocio'){
+    datos.clienteId = document.getElementById('mov-cliente').value || null;
+    datos.trabajosTipo = Array.from(document.querySelectorAll('#mov-trabajos-check input:checked')).map(i=>i.value);
+  } else {
+    datos.clienteId = null;
+    datos.trabajosTipo = [];
+  }
   if(editandoId){
     await updateMovimiento(editandoId, datos);
     cancelarEdicion();
@@ -760,6 +976,7 @@ document.getElementById('btn-add-mov').addEventListener('click', async ()=>{
   document.getElementById('mov-desc').value = '';
   document.getElementById('ver-fecha').value = fecha;
   renderHoy();
+  renderNegocio();
 });
 
 function iniciarEdicion(m){
@@ -773,6 +990,10 @@ function iniciarEdicion(m){
     : '<option value="fijo">Fijo</option><option value="variable">Variable</option><option value="hormiga">Gasto hormiga</option>';
   cat.value = m.categoria;
   document.getElementById('mov-tipocat').value = m.tipoCat || 'General';
+  toggleNegocioFields();
+  populateClienteSelect();
+  document.getElementById('mov-cliente').value = m.clienteId || '';
+  document.querySelectorAll('#mov-trabajos-check input').forEach(i=>{ i.checked = (m.trabajosTipo||[]).includes(i.value); });
   document.getElementById('mov-monto').value = m.monto;
   document.getElementById('mov-fecha').value = m.fecha;
   document.getElementById('mov-desc').value = m.descripcion;
@@ -788,6 +1009,8 @@ function cancelarEdicion(){
   document.getElementById('mov-monto').value = '';
   document.getElementById('mov-desc').value = '';
   document.getElementById('mov-fecha').value = todayISO();
+  document.getElementById('mov-cliente').value = '';
+  document.querySelectorAll('#mov-trabajos-check input').forEach(i=>i.checked = false);
 }
 
 document.getElementById('btn-cancel-edit').addEventListener('click', cancelarEdicion);
@@ -807,6 +1030,32 @@ function populateTipoSelect(){
   const previo = sel.value;
   sel.innerHTML = tiposConfig.map(t=>`<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
   if(tiposConfig.includes(previo)) sel.value = previo;
+  toggleNegocioFields();
+}
+
+function toggleNegocioFields(){
+  const sel = document.getElementById('mov-tipocat');
+  document.getElementById('negocio-fields').style.display = (sel.value === 'Negocio') ? 'block' : 'none';
+}
+document.getElementById('mov-tipocat').addEventListener('change', toggleNegocioFields);
+
+function populateClienteSelect(){
+  const sel = document.getElementById('mov-cliente');
+  const previo = sel.value;
+  sel.innerHTML = '<option value="">Sin cliente asignado</option>' +
+    clientes.map(c=>`<option value="${c.id}">#${c.idNum} ${escapeHtml(c.nombre)} ${escapeHtml(c.apellido||'')}${c.seudonimo ? ' ('+escapeHtml(c.seudonimo)+')' : ''}</option>`).join('');
+  sel.value = clientes.some(c=>c.id===previo) ? previo : '';
+}
+
+function populateTrabajosChecks(){
+  ['mov-trabajos-check','cli-trabajos-check'].forEach(contId=>{
+    const el = document.getElementById(contId);
+    const marcados = Array.from(el.querySelectorAll('input:checked')).map(i=>i.value);
+    el.innerHTML = tiposTrabajo.map(t=>`
+      <label style="display:inline-flex;align-items:center;gap:4px;background:#fdfcf8;border:1px solid var(--line);border-radius:14px;padding:5px 10px;font-size:12.5px;font-weight:500;text-transform:none;margin:0;">
+        <input type="checkbox" value="${escapeHtml(t)}" ${marcados.includes(t) ? 'checked' : ''} style="width:auto;">${escapeHtml(t)}
+      </label>`).join('');
+  });
 }
 
 function populateFiltroTipo(){
@@ -828,6 +1077,185 @@ function renderTiposUI(){
 }
 
 document.getElementById('filtro-tipo').addEventListener('change', renderReporte);
+
+/* ---------- Negocio: tipos de trabajo ---------- */
+document.getElementById('btn-add-trabajo').addEventListener('click', async ()=>{
+  const input = document.getElementById('nuevo-trabajo');
+  const nombre = input.value.trim();
+  if(!nombre){ return; }
+  await addTipoTrabajo(nombre);
+  input.value = '';
+});
+
+function renderTrabajosUI(){
+  const el = document.getElementById('trabajos-lista');
+  el.innerHTML = tiposTrabajo.map(t=>`
+    <span style="display:inline-flex;align-items:center;background:#fdfcf8;border:1px solid var(--line);border-radius:14px;padding:5px 10px;margin:0 6px 6px 0;font-size:12.5px;">
+      ${escapeHtml(t)}
+      <span class="del-trabajo" data-trabajo="${escapeHtml(t)}" style="margin-left:6px;color:var(--rust);cursor:pointer;">✕</span>
+    </span>`).join('');
+  el.querySelectorAll('.del-trabajo').forEach(d=>d.addEventListener('click', ()=>deleteTipoTrabajo(d.dataset.trabajo)));
+}
+
+/* ---------- Negocio: clientes ---------- */
+function populateRelacionadosCheck(){
+  const el = document.getElementById('cli-relacionados-check');
+  const marcados = Array.from(el.querySelectorAll('input:checked')).map(i=>i.value);
+  const disponibles = clientes.filter(c=>c.id !== editandoClienteId);
+  if(disponibles.length === 0){ el.innerHTML = '<span style="color:var(--text-dim);font-size:12.5px;">Aún no hay otros clientes registrados.</span>'; return; }
+  el.innerHTML = disponibles.map(c=>`
+    <label style="display:inline-flex;align-items:center;gap:4px;background:#fdfcf8;border:1px solid var(--line);border-radius:14px;padding:5px 10px;font-size:12.5px;font-weight:500;text-transform:none;margin:0;">
+      <input type="checkbox" value="${c.id}" ${marcados.includes(c.id) ? 'checked' : ''} style="width:auto;">${escapeHtml(c.nombre)} ${escapeHtml(c.apellido||'')}
+    </label>`).join('');
+}
+
+document.getElementById('btn-add-cliente').addEventListener('click', async ()=>{
+  const nombre = document.getElementById('cli-nombre').value.trim();
+  if(!nombre){ alert('El nombre es obligatorio.'); return; }
+  const telefonos = document.getElementById('cli-telefonos').value.split(',').map(t=>t.trim()).filter(Boolean);
+  const trabajosTipo = Array.from(document.querySelectorAll('#cli-trabajos-check input:checked')).map(i=>i.value);
+  const relacionadoCon = Array.from(document.querySelectorAll('#cli-relacionados-check input:checked')).map(i=>i.value);
+  const datos = {
+    nombre,
+    apellido: document.getElementById('cli-apellido').value.trim(),
+    seudonimo: document.getElementById('cli-seudonimo').value.trim(),
+    direccion: document.getElementById('cli-direccion').value.trim(),
+    telefonos,
+    trabajosTipo,
+    relacionadoCon,
+    tipoRelacion: document.getElementById('cli-tiporelacion').value.trim(),
+    comentarios: document.getElementById('cli-comentarios').value.trim(),
+  };
+  if(editandoClienteId){
+    await updateCliente(editandoClienteId, datos);
+  } else {
+    await addCliente({ ...datos, idNum: nextClienteIdNum() });
+  }
+  cancelarEdicionCliente();
+});
+
+document.getElementById('btn-cancel-cliente').addEventListener('click', cancelarEdicionCliente);
+
+function cancelarEdicionCliente(){
+  editandoClienteId = null;
+  document.getElementById('cliente-form-title').textContent = 'Agregar cliente';
+  document.getElementById('btn-add-cliente').textContent = 'Guardar cliente';
+  document.getElementById('btn-cancel-cliente').style.display = 'none';
+  ['cli-nombre','cli-apellido','cli-seudonimo','cli-direccion','cli-telefonos','cli-tiporelacion','cli-comentarios'].forEach(id=>document.getElementById(id).value = '');
+  document.querySelectorAll('#cli-trabajos-check input').forEach(i=>i.checked=false);
+  populateRelacionadosCheck();
+}
+
+function iniciarEdicionCliente(c){
+  editandoClienteId = c.id;
+  document.getElementById('cliente-form-title').textContent = 'Editar cliente #' + c.idNum;
+  document.getElementById('btn-add-cliente').textContent = 'Guardar cambios';
+  document.getElementById('btn-cancel-cliente').style.display = 'block';
+  document.getElementById('cli-nombre').value = c.nombre || '';
+  document.getElementById('cli-apellido').value = c.apellido || '';
+  document.getElementById('cli-seudonimo').value = c.seudonimo || '';
+  document.getElementById('cli-direccion').value = c.direccion || '';
+  document.getElementById('cli-telefonos').value = (c.telefonos||[]).join(', ');
+  document.getElementById('cli-tiporelacion').value = c.tipoRelacion || '';
+  document.getElementById('cli-comentarios').value = c.comentarios || '';
+  populateTrabajosChecks();
+  document.querySelectorAll('#cli-trabajos-check input').forEach(i=>{ i.checked = (c.trabajosTipo||[]).includes(i.value); });
+  populateRelacionadosCheck();
+  document.querySelectorAll('#cli-relacionados-check input').forEach(i=>{ i.checked = (c.relacionadoCon||[]).includes(i.value); });
+  document.querySelector('#view-negocio h2#cliente-form-title').scrollIntoView({behavior:'smooth'});
+}
+
+function renderClientesLista(){
+  const el = document.getElementById('clientes-lista');
+  if(clientes.length === 0){ el.innerHTML = '<p class="empty">Aún no registras clientes.</p>'; return; }
+  const ordenados = [...clientes].sort((a,b)=>(a.idNum||0)-(b.idNum||0));
+  el.innerHTML = ordenados.map(c=>{
+    const relacionados = (c.relacionadoCon||[]).map(id=>{
+      const rc = clientes.find(x=>x.id===id);
+      return rc ? (rc.nombre + (rc.apellido ? ' '+rc.apellido : '')) : null;
+    }).filter(Boolean);
+    const mapsUrl = c.direccion ? 'https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(c.direccion) : null;
+    return `
+    <div class="debt-item">
+      <div class="top">
+        <span>#${c.idNum} ${escapeHtml(c.nombre)} ${escapeHtml(c.apellido||'')}${c.seudonimo ? ' <span style="color:var(--text-dim);font-weight:400;">('+escapeHtml(c.seudonimo)+')</span>' : ''}</span>
+        <span>
+          <span class="del edit-cliente" data-id="${c.id}" style="color:var(--ink);">Editar</span>
+          <span class="del del-cliente" data-id="${c.id}">Borrar</span>
+        </span>
+      </div>
+      <div class="meta">
+        ${c.telefonos && c.telefonos.length ? '📞 ' + c.telefonos.map(escapeHtml).join(', ') + '<br>' : ''}
+        ${c.direccion ? '📍 ' + escapeHtml(c.direccion) + (mapsUrl ? ' — <a href="'+mapsUrl+'" target="_blank" rel="noopener" style="color:var(--green-2);">Ver en Maps</a>' : '') + '<br>' : ''}
+        ${c.trabajosTipo && c.trabajosTipo.length ? '🔧 ' + c.trabajosTipo.map(escapeHtml).join(', ') + '<br>' : ''}
+        ${relacionados.length ? '👥 Relacionado con: ' + relacionados.map(escapeHtml).join(', ') + (c.tipoRelacion ? ' ('+escapeHtml(c.tipoRelacion)+')' : '') + '<br>' : ''}
+        ${c.comentarios ? '💬 ' + escapeHtml(c.comentarios) : ''}
+      </div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.edit-cliente').forEach(d=>d.addEventListener('click', ()=>{
+    const c = clientes.find(x=>x.id===d.dataset.id);
+    if(c) iniciarEdicionCliente(c);
+  }));
+  el.querySelectorAll('.del-cliente').forEach(d=>d.addEventListener('click', ()=>deleteCliente(d.dataset.id)));
+}
+
+/* ---------- Negocio: métricas ---------- */
+document.querySelectorAll('.periodo-neg-btn').forEach(btn=>{
+  btn.addEventListener('click', ()=>{
+    document.querySelectorAll('.periodo-neg-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    periodoNegActual = btn.dataset.periodo;
+    renderNegocio();
+  });
+});
+
+function renderNegocio(){
+  let enRango = movimientos.filter(m => (m.tipoCat || 'General') === 'Negocio');
+  if(periodoNegActual !== 'todo'){
+    const { start, end } = rangoFechas(periodoNegActual === 'semana' ? 'semana' : 'mes');
+    enRango = enRango.filter(m => m.fecha >= start && m.fecha <= end);
+  }
+  const ingresos = enRango.filter(m=>m.tipo==='ingreso').reduce((s,m)=>s+m.monto,0);
+  const gastos = enRango.filter(m=>m.tipo==='gasto').reduce((s,m)=>s+m.monto,0);
+  document.getElementById('neg-ingresos').textContent = money(ingresos);
+  document.getElementById('neg-gastos').textContent = money(gastos);
+  const netoEl = document.getElementById('neg-neto');
+  netoEl.textContent = money(ingresos - gastos);
+  netoEl.className = 'value ' + (ingresos - gastos >= 0 ? 'pos' : 'neg');
+
+  // Ingresos por cliente (todo el histórico, para ver el panorama completo del cliente)
+  const todosNegocio = movimientos.filter(m => (m.tipoCat || 'General') === 'Negocio' && m.tipo === 'ingreso');
+  const porCliente = {};
+  todosNegocio.forEach(m=>{
+    const key = m.clienteId || '_sin_cliente';
+    porCliente[key] = (porCliente[key]||0) + m.monto;
+  });
+  const listaClientesOrd = Object.entries(porCliente).sort((a,b)=>b[1]-a[1]);
+  const elCliente = document.getElementById('neg-por-cliente');
+  if(listaClientesOrd.length === 0){
+    elCliente.innerHTML = '<p class="empty">Sin datos todavía.</p>';
+  } else {
+    elCliente.innerHTML = listaClientesOrd.map(([id,total])=>{
+      const c = clientes.find(x=>x.id===id);
+      const nombre = c ? ('#'+c.idNum+' '+c.nombre+' '+(c.apellido||'')) : 'Sin cliente asignado';
+      return `<div class="mov-item"><div class="desc">${escapeHtml(nombre)}</div><span class="amt ingreso">${money(total)}</span></div>`;
+    }).join('');
+  }
+
+  // Ingresos por tipo de trabajo
+  const porTrabajo = {};
+  todosNegocio.forEach(m=>{
+    (m.trabajosTipo && m.trabajosTipo.length ? m.trabajosTipo : ['Sin tipo asignado']).forEach(t=>{
+      porTrabajo[t] = (porTrabajo[t]||0) + m.monto;
+    });
+  });
+  const listaTrabajoOrd = Object.entries(porTrabajo).sort((a,b)=>b[1]-a[1]);
+  const elTrabajo = document.getElementById('neg-por-trabajo');
+  elTrabajo.innerHTML = listaTrabajoOrd.length === 0
+    ? '<p class="empty">Sin datos todavía.</p>'
+    : listaTrabajoOrd.map(([t,total])=>`<div class="mov-item"><div class="desc">${escapeHtml(t)}</div><span class="amt ingreso">${money(total)}</span></div>`).join('');
+}
 
 /* ---------- Render: movimientos por día ---------- */
 function renderHoy(){
@@ -1159,6 +1587,12 @@ populateFiltroTipo();
 renderTiposUI();
 renderAll();
 renderDeudas();
+renderTrabajosUI();
+populateTrabajosChecks();
+populateClienteSelect();
+populateRelacionadosCheck();
+renderClientesLista();
+renderNegocio();
 renderLog();
 logEvent('App iniciada.', 'info');
 tryLoadFirebaseConfig();
