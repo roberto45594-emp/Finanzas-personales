@@ -184,6 +184,24 @@
   .negsub{display:none;}
   .negsub.active{display:block;}
 
+  .calendar-grid{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;}
+  .cal-dow{text-align:center;font-size:10.5px;font-weight:700;color:var(--text-dim);text-transform:uppercase;padding-bottom:4px;}
+  .cal-day{
+    position:relative;aspect-ratio:1;display:flex;align-items:center;justify-content:center;
+    border-radius:4px;font-size:13px;cursor:pointer;background:#fdfcf8;border:1px solid transparent;
+  }
+  .cal-day.empty{visibility:hidden;cursor:default;}
+  .cal-day.today{border-color:var(--gold);font-weight:700;}
+  .cal-day.selected{background:var(--ink);color:var(--paper);}
+  .cal-day .dot{position:absolute;bottom:3px;width:5px;height:5px;border-radius:50%;background:var(--green);}
+  .cal-day.selected .dot{background:var(--gold);}
+
+  .badge-estatus{display:inline-block;padding:2px 8px;border-radius:10px;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:0.03em;}
+  .badge-pendiente{background:#f3e6bd;color:#8a6d1d;}
+  .badge-confirmada{background:#d9ecdf;color:var(--green-2);}
+  .badge-completada{background:#d6e2da;color:var(--ink);}
+  .badge-cancelada{background:#f1d9d2;color:var(--rust);}
+
   .debt-item{border:1px solid var(--line);border-radius:6px;padding:12px;margin-bottom:10px;background:#fff;}
   .debt-item .top{display:flex;justify-content:space-between;font-weight:600;}
   .debt-item .meta{font-size:12px;color:var(--text-dim);margin-top:4px;}
@@ -380,6 +398,7 @@
       <div class="segmented" style="margin-bottom:14px;">
         <button type="button" class="negsub-btn active" data-negsub="clientes">Clientes</button>
         <button type="button" class="negsub-btn" data-negsub="visitas">Visitas y trabajos</button>
+        <button type="button" class="negsub-btn" data-negsub="agenda">Agenda</button>
       </div>
 
       <!-- SUBSECCIÓN CLIENTES -->
@@ -467,6 +486,68 @@
           <label style="margin-top:0;">Filtrar por cliente</label>
           <select id="filtro-trab-cliente"><option value="todos">Todos los clientes</option></select>
           <div id="trabajos-visitas-lista" style="margin-top:12px;"><p class="empty">Sin visitas registradas.</p></div>
+        </div>
+      </div>
+
+      <!-- SUBSECCIÓN AGENDA -->
+      <div id="negsub-agenda" class="negsub">
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <button class="ghost" id="cal-mes-prev">←</button>
+            <h2 id="cal-mes-label" style="margin:0;">Mes</h2>
+            <button class="ghost" id="cal-mes-next">→</button>
+          </div>
+          <div id="cal-grid" class="calendar-grid" style="margin-top:12px;"></div>
+          <p class="hint">Toca un día para ver o filtrar sus citas abajo. El punto indica que ese día tiene al menos una cita.</p>
+        </div>
+
+        <div class="card">
+          <h2 id="cita-form-title">Agendar cita</h2>
+          <label>Cliente</label>
+          <select id="cita-cliente"><option value="">Selecciona un cliente</option></select>
+          <div class="row">
+            <div>
+              <label>Fecha</label>
+              <input type="date" id="cita-fecha">
+            </div>
+            <div>
+              <label>Hora</label>
+              <input type="time" id="cita-hora">
+            </div>
+          </div>
+          <label>Estatus</label>
+          <select id="cita-estatus">
+            <option value="pendiente">Pendiente</option>
+            <option value="confirmada">Confirmada</option>
+            <option value="completada">Completada</option>
+            <option value="cancelada">Cancelada</option>
+          </select>
+          <label>Notas</label>
+          <input type="text" id="cita-notas" placeholder="Motivo de la visita, referencia, etc.">
+          <button class="primary" id="btn-add-cita">Guardar cita</button>
+          <button class="ghost" id="btn-cancel-cita" style="margin-top:8px;display:none;">Cancelar edición</button>
+        </div>
+
+        <div class="card">
+          <h2>Citas</h2>
+          <div class="row">
+            <div>
+              <label style="margin-top:0;">Cliente</label>
+              <select id="filtro-cita-cliente"><option value="todos">Todos</option></select>
+            </div>
+            <div>
+              <label style="margin-top:0;">Estatus</label>
+              <select id="filtro-cita-estatus">
+                <option value="todos">Todos</option>
+                <option value="pendiente">Pendiente</option>
+                <option value="confirmada">Confirmada</option>
+                <option value="completada">Completada</option>
+                <option value="cancelada">Cancelada</option>
+              </select>
+            </div>
+          </div>
+          <button class="ghost" id="btn-ver-todas-citas" style="margin-top:10px;">Ver todas (quitar filtro de día)</button>
+          <div id="citas-lista" style="margin-top:12px;"><p class="empty">Sin citas registradas.</p></div>
         </div>
       </div>
     </section>
@@ -586,12 +667,16 @@ let tiposConfig = [];
 let clientes = [];
 let tiposTrabajo = [];
 let visitas = [];
-let unsubMov = null, unsubDeu = null, unsubTipos = null, unsubClientes = null, unsubTiposTrabajo = null, unsubVisitas = null;
+let citas = [];
+let unsubMov = null, unsubDeu = null, unsubTipos = null, unsubClientes = null, unsubTiposTrabajo = null, unsubVisitas = null, unsubCitas = null;
 let metodoActual = 'avalancha';
 let periodoActual = 'dia';
 let periodoNegActual = 'semana';
 let editandoClienteId = null;
 let editandoVisitaId = null;
+let editandoCitaId = null;
+let calMesActual = new Date(); calMesActual.setDate(1);
+let calFechaSeleccionada = null;
 
 const DEFAULT_TIPOS = ['General','Comida','Gasolina','Negocio','Escuela RE','Escuela AN','Escuela HV','Escuela SC'];
 const DEFAULT_TRABAJOS = ['Aire acondicionado','Eléctrico','Plomería','Otro'];
@@ -603,6 +688,7 @@ const LS_TIPOS = 'finanzas_tipos_v1';
 const LS_CLIENTES = 'finanzas_clientes_v1';
 const LS_TRABAJOS = 'finanzas_trabajos_v1';
 const LS_VISITAS = 'finanzas_visitas_v1';
+const LS_CITAS = 'finanzas_citas_v1';
 
 function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
 function money(n){ return '$' + (Math.round((n||0)*100)/100).toLocaleString('es-MX',{minimumFractionDigits:2,maximumFractionDigits:2}); }
@@ -721,6 +807,7 @@ function listenFirestore(){
   if(unsubClientes) unsubClientes();
   if(unsubTiposTrabajo) unsubTiposTrabajo();
   if(unsubVisitas) unsubVisitas();
+  if(unsubCitas) unsubCitas();
   let confirmado = false;
   const marcarConectado = ()=>{
     if(confirmado) return;
@@ -772,6 +859,11 @@ function listenFirestore(){
     renderVisitasLista();
     populateMovTrabajoSelect();
   }, mostrarErrorFirebase);
+  unsubCitas = db.collection('citas').onSnapshot(snap=>{
+    citas = snap.docs.map(d=>({id:d.id, ...d.data()}));
+    renderCalendario();
+    renderCitasLista();
+  }, mostrarErrorFirebase);
 }
 
 function loadLocal(){
@@ -783,6 +875,7 @@ function loadLocal(){
   const savedTrabajos = JSON.parse(localStorage.getItem(LS_TRABAJOS) || 'null');
   tiposTrabajo = (savedTrabajos && savedTrabajos.length) ? savedTrabajos : DEFAULT_TRABAJOS.slice();
   visitas = JSON.parse(localStorage.getItem(LS_VISITAS) || '[]');
+  citas = JSON.parse(localStorage.getItem(LS_CITAS) || '[]');
 }
 function saveLocalMov(){ localStorage.setItem(LS_MOV, JSON.stringify(movimientos)); }
 function saveLocalDeu(){ localStorage.setItem(LS_DEU, JSON.stringify(deudas)); }
@@ -790,6 +883,7 @@ function saveLocalTipos(){ localStorage.setItem(LS_TIPOS, JSON.stringify(tiposCo
 function saveLocalClientes(){ localStorage.setItem(LS_CLIENTES, JSON.stringify(clientes)); }
 function saveLocalTrabajos(){ localStorage.setItem(LS_TRABAJOS, JSON.stringify(tiposTrabajo)); }
 function saveLocalVisitas(){ localStorage.setItem(LS_VISITAS, JSON.stringify(visitas)); }
+function saveLocalCitas(){ localStorage.setItem(LS_CITAS, JSON.stringify(citas)); }
 
 /* ---------- CRUD movimientos ---------- */
 async function addMovimiento(m){
@@ -1058,6 +1152,61 @@ async function deleteVisita(id){
   }
 }
 
+/* ---------- CRUD citas (agenda) ---------- */
+function nextCitaIdNum(){
+  if(citas.length === 0) return 1;
+  return Math.max(...citas.map(c=>c.idNum||0)) + 1;
+}
+async function addCita(c){
+  if(mode === 'firebase'){
+    try{
+      await db.collection('citas').add(c);
+      logEvent('Cita agendada: #' + c.idNum, 'ok');
+    }catch(e){
+      logEvent('ERROR al guardar cita: ' + e.message, 'error');
+      alert('No se pudo guardar la cita: ' + e.message);
+    }
+  } else {
+    citas.unshift({id:uid(), ...c});
+    saveLocalCitas();
+    renderCalendario();
+    renderCitasLista();
+  }
+}
+async function updateCita(id, datos){
+  if(mode === 'firebase'){
+    try{
+      await db.collection('citas').doc(id).update(datos);
+      logEvent('Cita actualizada.', 'ok');
+    }catch(e){
+      logEvent('ERROR al actualizar cita: ' + e.message, 'error');
+      alert('No se pudo actualizar la cita: ' + e.message);
+    }
+  } else {
+    const idx = citas.findIndex(x=>x.id===id);
+    if(idx !== -1){ citas[idx] = { ...citas[idx], ...datos }; saveLocalCitas(); }
+    renderCalendario();
+    renderCitasLista();
+  }
+}
+async function deleteCita(id){
+  if(!confirm('¿Borrar esta cita?')) return;
+  if(mode === 'firebase'){
+    try{
+      await db.collection('citas').doc(id).delete();
+      logEvent('Cita eliminada.', 'ok');
+    }catch(e){
+      logEvent('ERROR al eliminar cita: ' + e.message, 'error');
+      alert('No se pudo eliminar la cita: ' + e.message);
+    }
+  } else {
+    citas = citas.filter(x=>x.id!==id);
+    saveLocalCitas();
+    renderCalendario();
+    renderCitasLista();
+  }
+}
+
 /* ---------- Tabs ---------- */
 document.querySelectorAll('.tab-btn').forEach(btn=>{
   btn.addEventListener('click', ()=>{
@@ -1211,6 +1360,16 @@ function populateClienteSelect(){
   const previoFiltro = selFiltro.value || 'todos';
   selFiltro.innerHTML = '<option value="todos">Todos los clientes</option>' + opcionesCliente;
   selFiltro.value = (clientes.some(c=>c.id===previoFiltro) || previoFiltro === 'todos') ? previoFiltro : 'todos';
+
+  const selCita = document.getElementById('cita-cliente');
+  const previoCita = selCita.value;
+  selCita.innerHTML = '<option value="">Selecciona un cliente</option>' + opcionesCliente;
+  selCita.value = clientes.some(c=>c.id===previoCita) ? previoCita : '';
+
+  const selFiltroCita = document.getElementById('filtro-cita-cliente');
+  const previoFiltroCita = selFiltroCita.value || 'todos';
+  selFiltroCita.innerHTML = '<option value="todos">Todos</option>' + opcionesCliente;
+  selFiltroCita.value = (clientes.some(c=>c.id===previoFiltroCita) || previoFiltroCita === 'todos') ? previoFiltroCita : 'todos';
 }
 
 function populateMovTrabajoSelect(){
@@ -1474,6 +1633,140 @@ function renderVisitasLista(){
     if(v) iniciarEdicionVisita(v);
   }));
   el.querySelectorAll('.del-visita').forEach(d=>d.addEventListener('click', ()=>deleteVisita(d.dataset.id)));
+}
+
+/* ---------- Negocio: agenda de citas ---------- */
+document.getElementById('cita-fecha').value = todayISO();
+
+document.getElementById('btn-add-cita').addEventListener('click', async ()=>{
+  const clienteId = document.getElementById('cita-cliente').value;
+  const fecha = document.getElementById('cita-fecha').value;
+  if(!clienteId){ alert('Selecciona un cliente.'); return; }
+  if(!fecha){ alert('Selecciona una fecha.'); return; }
+  const datos = {
+    clienteId,
+    fecha,
+    hora: document.getElementById('cita-hora').value || '',
+    estatus: document.getElementById('cita-estatus').value,
+    notas: document.getElementById('cita-notas').value.trim(),
+  };
+  if(editandoCitaId){
+    await updateCita(editandoCitaId, datos);
+  } else {
+    await addCita({ ...datos, idNum: nextCitaIdNum() });
+  }
+  cancelarEdicionCita();
+});
+
+document.getElementById('btn-cancel-cita').addEventListener('click', cancelarEdicionCita);
+
+function cancelarEdicionCita(){
+  editandoCitaId = null;
+  document.getElementById('cita-form-title').textContent = 'Agendar cita';
+  document.getElementById('btn-add-cita').textContent = 'Guardar cita';
+  document.getElementById('btn-cancel-cita').style.display = 'none';
+  document.getElementById('cita-cliente').value = '';
+  document.getElementById('cita-fecha').value = todayISO();
+  document.getElementById('cita-hora').value = '';
+  document.getElementById('cita-estatus').value = 'pendiente';
+  document.getElementById('cita-notas').value = '';
+}
+
+function iniciarEdicionCita(c){
+  editandoCitaId = c.id;
+  document.getElementById('cita-form-title').textContent = 'Editar cita #' + c.idNum;
+  document.getElementById('btn-add-cita').textContent = 'Guardar cambios';
+  document.getElementById('btn-cancel-cita').style.display = 'block';
+  document.getElementById('cita-cliente').value = c.clienteId || '';
+  document.getElementById('cita-fecha').value = c.fecha || todayISO();
+  document.getElementById('cita-hora').value = c.hora || '';
+  document.getElementById('cita-estatus').value = c.estatus || 'pendiente';
+  document.getElementById('cita-notas').value = c.notas || '';
+  document.getElementById('cita-form-title').scrollIntoView({behavior:'smooth'});
+}
+
+document.getElementById('filtro-cita-cliente').addEventListener('change', renderCitasLista);
+document.getElementById('filtro-cita-estatus').addEventListener('change', renderCitasLista);
+document.getElementById('btn-ver-todas-citas').addEventListener('click', ()=>{
+  calFechaSeleccionada = null;
+  renderCalendario();
+  renderCitasLista();
+});
+
+function renderCitasLista(){
+  const filtroCliente = document.getElementById('filtro-cita-cliente').value || 'todos';
+  const filtroEstatus = document.getElementById('filtro-cita-estatus').value || 'todos';
+  let lista = [...citas];
+  if(filtroCliente !== 'todos'){ lista = lista.filter(c=>c.clienteId === filtroCliente); }
+  if(filtroEstatus !== 'todos'){ lista = lista.filter(c=>c.estatus === filtroEstatus); }
+  if(calFechaSeleccionada){ lista = lista.filter(c=>c.fecha === calFechaSeleccionada); }
+  lista.sort((a,b)=> a.fecha.localeCompare(b.fecha) || (a.hora||'').localeCompare(b.hora||''));
+  const el = document.getElementById('citas-lista');
+  const nombresEstatus = { pendiente:'Pendiente', confirmada:'Confirmada', completada:'Completada', cancelada:'Cancelada' };
+  if(lista.length === 0){ el.innerHTML = '<p class="empty">Sin citas' + (calFechaSeleccionada ? ' ese día.' : ' registradas.') + '</p>'; return; }
+  el.innerHTML = lista.map(c=>{
+    const cli = clientes.find(x=>x.id===c.clienteId);
+    const nombreCliente = cli ? ('#'+cli.idNum+' '+cli.nombre+' '+(cli.apellido||'')) : 'Cliente no encontrado';
+    return `
+    <div class="debt-item">
+      <div class="top">
+        <span>${c.fecha}${c.hora ? ' · '+c.hora : ''} · ${escapeHtml(nombreCliente)}</span>
+        <span>
+          <span class="del edit-cita" data-id="${c.id}" style="color:var(--ink);">Editar</span>
+          <span class="del del-cita" data-id="${c.id}">Borrar</span>
+        </span>
+      </div>
+      <div class="meta">
+        <span class="badge-estatus badge-${c.estatus}">${nombresEstatus[c.estatus] || c.estatus}</span>
+        ${c.notas ? '<br>' + escapeHtml(c.notas) : ''}
+      </div>
+    </div>`;
+  }).join('');
+  el.querySelectorAll('.edit-cita').forEach(d=>d.addEventListener('click', ()=>{
+    const c = citas.find(x=>x.id===d.dataset.id);
+    if(c) iniciarEdicionCita(c);
+  }));
+  el.querySelectorAll('.del-cita').forEach(d=>d.addEventListener('click', ()=>deleteCita(d.dataset.id)));
+}
+
+document.getElementById('cal-mes-prev').addEventListener('click', ()=>{
+  calMesActual.setMonth(calMesActual.getMonth()-1);
+  renderCalendario();
+});
+document.getElementById('cal-mes-next').addEventListener('click', ()=>{
+  calMesActual.setMonth(calMesActual.getMonth()+1);
+  renderCalendario();
+});
+
+function renderCalendario(){
+  const nombresMes = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+  const anio = calMesActual.getFullYear();
+  const mes = calMesActual.getMonth();
+  document.getElementById('cal-mes-label').textContent = nombresMes[mes] + ' ' + anio;
+
+  const primerDia = new Date(anio, mes, 1);
+  const diasEnMes = new Date(anio, mes+1, 0).getDate();
+  const offset = primerDia.getDay(); // 0=domingo
+  const hoy = todayISO();
+
+  const fechasConCita = new Set(citas.map(c=>c.fecha));
+
+  const dow = ['D','L','M','M','J','V','S'];
+  let html = dow.map(d=>`<div class="cal-dow">${d}</div>`).join('');
+  for(let i=0;i<offset;i++){ html += '<div class="cal-day empty"></div>'; }
+  for(let dia=1; dia<=diasEnMes; dia++){
+    const fechaISO = `${anio}-${String(mes+1).padStart(2,'0')}-${String(dia).padStart(2,'0')}`;
+    const clases = ['cal-day'];
+    if(fechaISO === hoy) clases.push('today');
+    if(fechaISO === calFechaSeleccionada) clases.push('selected');
+    html += `<div class="${clases.join(' ')}" data-fecha="${fechaISO}">${dia}${fechasConCita.has(fechaISO) ? '<span class="dot"></span>' : ''}</div>`;
+  }
+  document.getElementById('cal-grid').innerHTML = html;
+  document.querySelectorAll('.cal-day:not(.empty)').forEach(d=>d.addEventListener('click', ()=>{
+    calFechaSeleccionada = (calFechaSeleccionada === d.dataset.fecha) ? null : d.dataset.fecha;
+    renderCalendario();
+    renderCitasLista();
+  }));
 }
 
 /* ---------- Negocio: métricas ---------- */
@@ -1894,6 +2187,8 @@ populateClienteSelect();
 populateRelacionadosCheck();
 renderClientesLista();
 renderVisitasLista();
+renderCalendario();
+renderCitasLista();
 renderNegocio();
 renderLog();
 logEvent('App iniciada.', 'info');
